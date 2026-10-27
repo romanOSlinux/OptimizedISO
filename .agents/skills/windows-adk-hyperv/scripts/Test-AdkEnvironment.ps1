@@ -9,13 +9,13 @@ Write-Host "=== DIAGNOSTICO DE ENTORNO WINDOWS ADK Y HYPER-V ===" -ForegroundCol
 
 # 1. Deteccion de oscdimg.exe
 $adkPaths = @(
-    "C:\Program Files (x86)\Windows Kits\10\Assessment and Deployment Kit\Deployment Tools\amd64\Oscdimg\oscdimg.exe",
-    "C:\Program Files (x86)\Windows Kits\10\Assessment and Deployment Kit\Deployment Tools\arm64\Oscdimg\oscdimg.exe",
-    "C:\Program Files\Windows Kits\10\Assessment and Deployment Kit\Deployment Tools\amd64\Oscdimg\oscdimg.exe"
+    "${env:ProgramFiles(x86)}\Windows Kits\10\Assessment and Deployment Kit\Deployment Tools\amd64\Oscdimg\oscdimg.exe",
+    "${env:ProgramFiles(x86)}\Windows Kits\10\Assessment and Deployment Kit\Deployment Tools\arm64\Oscdimg\oscdimg.exe",
+    "$env:ProgramFiles\Windows Kits\10\Assessment and Deployment Kit\Deployment Tools\amd64\Oscdimg\oscdimg.exe"
 )
 $oscdimg = $null
 foreach ($p in $adkPaths) {
-    if (Test-Path $p) { $oscdimg = $p; break }
+    if ($p -and (Test-Path $p)) { $oscdimg = $p; break }
 }
 if (-not $oscdimg) {
     $cmdOscd = Get-Command oscdimg.exe -ErrorAction SilentlyContinue
@@ -44,14 +44,15 @@ if ($hypervModule) {
     Write-Host "Hyper-V Mod : [INFO] Hyper-V no instalado o deshabilitado" -ForegroundColor DarkGray
 }
 
-# 4. Espacio Libre en Disco C:
-$cDrive = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='C:'" -ErrorAction SilentlyContinue
-if ($cDrive) {
-    $freeGB = [math]::Round($cDrive.FreeSpace / 1GB, 2)
+# 4. Espacio Libre en Unidad del Sistema
+$sysDrive = if ($env:SystemDrive) { $env:SystemDrive } else { "C:" }
+$driveInfo = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='$sysDrive'" -ErrorAction SilentlyContinue
+if ($driveInfo) {
+    $freeGB = [math]::Round($driveInfo.FreeSpace / 1GB, 2)
     if ($freeGB -ge 15) {
-        Write-Host "Espacio en C: $freeGB GB libres [OK]" -ForegroundColor Green
+        Write-Host "Espacio en $sysDrive : $freeGB GB libres [OK]" -ForegroundColor Green
     } else {
-        Write-Host "Espacio en C: $freeGB GB libres [WARN] Se recomiendan >= 15 GB" -ForegroundColor Yellow
+        Write-Host "Espacio en $sysDrive : $freeGB GB libres [WARN] Se recomiendan >= 15 GB" -ForegroundColor Yellow
     }
 }
 

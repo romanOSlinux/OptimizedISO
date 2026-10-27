@@ -43,6 +43,7 @@ function Get-WimImageInfoFast {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory = $true)]
+        [Alias('Path')]
         [string]$WimPath,
         [int]$ImageIndex = 0
     )
@@ -61,17 +62,24 @@ function Get-WimImageInfoFast {
         $argsList += $ImageIndex.ToString()
     }
 
-    $process = Start-Process -FilePath $exe -ArgumentList ($argsList -join ' ') -NoNewWindow -Wait -PassThru -RedirectStandardOutput "$env:TEMP\wimlib_info.txt" -RedirectStandardError "$env:TEMP\wimlib_info_err.txt"
-    $stdout = Get-Content "$env:TEMP\wimlib_info.txt" -Raw -ErrorAction SilentlyContinue
-    Remove-Item "$env:TEMP\wimlib_info.txt", "$env:TEMP\wimlib_info_err.txt" -Force -ErrorAction SilentlyContinue
-
-    return $stdout
+    $uid = [guid]::NewGuid().ToString('N')
+    $outFile = Join-Path $env:TEMP "wimlib_info_$uid.txt"
+    $errFile = Join-Path $env:TEMP "wimlib_info_err_$uid.txt"
+    try {
+        $null = Start-Process -FilePath $exe -ArgumentList ($argsList -join ' ') -NoNewWindow -Wait -PassThru -RedirectStandardOutput $outFile -RedirectStandardError $errFile
+        $stdout = if (Test-Path -LiteralPath $outFile) { Get-Content -LiteralPath $outFile -Raw -ErrorAction SilentlyContinue } else { "" }
+        return $stdout
+    } finally {
+        Remove-Item -LiteralPath $outFile, $errFile -Force -ErrorAction SilentlyContinue
+    }
 }
 
 function Get-WimContentFast {
     [CmdletBinding()]
+    [Alias('Get-WimFileListFast')]
     param(
         [Parameter(Mandatory = $true)]
+        [Alias('Path')]
         [string]$WimPath,
         [int]$ImageIndex = 1,
         [string]$PathFilter = ''
@@ -86,17 +94,20 @@ function Get-WimContentFast {
         throw "El archivo WIM especificado no existe: $WimPath"
     }
 
-    $outFile = "$env:TEMP\wimlib_dir.txt"
+    $uid = [guid]::NewGuid().ToString('N')
+    $outFile = Join-Path $env:TEMP "wimlib_dir_$uid.txt"
     $argsList = "dir `"$WimPath`" $ImageIndex"
     if ($PathFilter) {
         $argsList += " --path=`"$PathFilter`""
     }
 
-    $process = Start-Process -FilePath $exe -ArgumentList $argsList -NoNewWindow -Wait -PassThru -RedirectStandardOutput $outFile
-    if (Test-Path -LiteralPath $outFile) {
-        $lines = Get-Content -LiteralPath $outFile
+    try {
+        $null = Start-Process -FilePath $exe -ArgumentList $argsList -NoNewWindow -Wait -PassThru -RedirectStandardOutput $outFile
+        if (Test-Path -LiteralPath $outFile) {
+            return @(Get-Content -LiteralPath $outFile -ErrorAction SilentlyContinue)
+        }
+    } finally {
         Remove-Item -LiteralPath $outFile -Force -ErrorAction SilentlyContinue
-        return $lines
     }
 
     return @()
@@ -104,13 +115,17 @@ function Get-WimContentFast {
 
 function Extract-WimFileFast {
     [CmdletBinding()]
+    [Alias('Export-WimFileFast')]
     param(
         [Parameter(Mandatory = $true)]
+        [Alias('Path')]
         [string]$WimPath,
         [int]$ImageIndex = 1,
         [Parameter(Mandatory = $true)]
+        [Alias('SourcePath')]
         [string]$FilePathInWim,
         [Parameter(Mandatory = $true)]
+        [Alias('OutputDir')]
         [string]$DestinationDir
     )
 
@@ -128,6 +143,9 @@ function Extract-WimFileFast {
     return ($process.ExitCode -eq 0)
 }
 
+Set-Alias -Name Get-WimFileListFast -Value Get-WimContentFast -ErrorAction SilentlyContinue
+Set-Alias -Name Export-WimFileFast  -Value Extract-WimFileFast -ErrorAction SilentlyContinue
+
 if ($ExecutionContext.SessionState.Module) {
-    Export-ModuleMember -Function Get-WimLibPath, Test-WimLibAvailable, Get-WimImageInfoFast, Get-WimContentFast, Extract-WimFileFast -ErrorAction SilentlyContinue
+    Export-ModuleMember -Function Get-WimLibPath, Test-WimLibAvailable, Get-WimImageInfoFast, Get-WimContentFast, Extract-WimFileFast -Alias Get-WimFileListFast, Export-WimFileFast -ErrorAction SilentlyContinue
 }

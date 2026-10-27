@@ -28,7 +28,7 @@
 | Dimensión | Asignación Obligatoria | Protocolo de Ejecución |
 | :--- | :--- | :--- |
 | **Servidores MCP** | • **`fetch`** (`fetch_markdown`, `read_url_content`)<br>• **`memory`** (`search_nodes`, `read_graph`) | • Extraer especificaciones oficiales de Microsoft Learn, AMD Developer, Intel WDDM.<br>• Consultar el grafo de conocimiento persistente para recuperar decisiones técnicas y restricciones de sesiones previas. |
-| **Skills Asignadas** | • `interview-me` / `ask_question`<br>• `project-audit`<br>• `kb-catalog-researcher` | • Interrogar al usuario si hay ambigüedad estética o de preferencias de UI/UX.<br>• Auditar el estado actual del generador de ISO antes de proponer cambios.<br>• Investigar KBs oficiales en Microsoft Update Catalog si involucra servicing. |
+| **Skills Asignadas** | • `ask_question` / `/grill-me`<br>• `project-audit`<br>• `kb-catalog-researcher` | • Interrogar al usuario si hay ambigüedad estética o de preferencias de UI/UX.<br>• Auditar el estado actual del generador de ISO antes de proponer cambios.<br>• Investigar KBs oficiales en Microsoft Update Catalog si involucra servicing. |
 | **Herramientas Locales** | • `tools/everything/es.exe` | • Mapear existencia de archivos y dependencias sin saturar el contexto. |
 | **Gobernanza `AGENTS.md`** | • **Regla 2 (Cero Suposiciones)**<br>• **Regla 11 (Autonomía de Ingeniero)**<br>• **Regla 17.2 (Ciclo D3)**<br>• **Regla 19 (Inquisición Cero-Confianza)** | • Prohibido afirmar que un tweak de registro o flag funciona sin respaldo oficial.<br>• El agente asume la responsabilidad técnica de arquitectura, hardware y registro.<br>• Formular: *Claim $\rightarrow$ Doubt $\rightarrow$ Reconcile $\rightarrow$ Stop*.<br>• Someter toda afirmación al Tribunal de Fuentes Oficiales antes de codificar o probar. |
 | **Puertas `CONSTRAINTS.md`** | Dimensión F / L1 / L2 | Establecer que el cambio no sea un placebo ni use comandos deprecados (`wmic`). |
@@ -42,7 +42,7 @@
 | Dimensión | Asignación Obligatoria | Protocolo de Ejecución |
 | :--- | :--- | :--- |
 | **Servidores MCP** | • **`memory`** (`create_entities`, `create_relations`) | • Registrar la épica o hito en el grafo persistente con sus dependencias. |
-| **Skills Asignadas** | • `planning-and-task-breakdown`<br>• `ecosystem-sync` | • Fragmentar el trabajo en tareas atómicas acotadas de 3 a 5 elementos (Map-Reduce).<br>• Ejecutar análisis de impacto en cascada sobre los scripts consumidores (SSOT). |
+| **Skills Asignadas** | • `architecture-consolidation`<br>• `ecosystem-sync` | • Fragmentar el trabajo en tareas atómicas acotadas de 3 a 5 elementos (Map-Reduce).<br>• Ejecutar análisis de impacto en cascada sobre los scripts consumidores (SSOT). |
 | **Artefacto Git Obligatorio** | • `docs/plans/PLAN-NNNN-YYYYMMDD-<slug>.md`<br>• `docs/plans/README.md` | • Crear el plan formal en markdown con metadatos, fases, y estado `EN PROGRESO`.<br>• Registrar inmediatamente la entrada correlativa en el índice maestro de planes. |
 | **Gobernanza `AGENTS.md`** | • **Regla 0 (Git SSOT Paso Cero)**<br>• **Regla 5 (Trazabilidad de Planes)**<br>• **Regla 15 (Map-Reduce Anti-Amnesia)** | • Ejecutar `git status`, `git log -n 5 --oneline` y `git diff` antes de tocar archivos.<br>• Prohibido dejar planes solo en la memoria de chat efímera.<br>• Procesamiento en lotes de 3-5 items para evitar *lost-in-the-middle*. |
 
@@ -69,7 +69,7 @@
 | :--- | :--- | :--- |
 | **Compuertas Mecánicas de Validación** | • **L1 (`check:fast`):** `powershell.exe -File scripts/Testing/Invoke-RomanOSHarness.ps1 -Fast`<br>• **L2 (`check:task`):** `powershell.exe -File scripts/Testing/Invoke-RomanOSHarness.ps1` | • Ejecutar L1 de inmediato (< 3s) tras modificar cualquier archivo de código o script.<br>• Ejecutar L2 (< 12s) para validar SSOT de políticas, esquemas XML y matriz de mocks multi-hardware. |
 | **Herramientas de Mocks en Memoria** | • `scripts/Testing/Test-HardwareTopologyMocks.ps1` | • Certificar compatibilidad en memoria simulando: Intel P/E Cores, AMD X3D Dual-CCD, APU UMA y discos mecánicos SATA. |
-| **Skills Asignadas** | • `test-driven-development` (TDD)<br>• `debug-strategy` | • Regla "Beyoncé": *If you liked it, put a test on it* (Regla 17.3).<br>• Si una prueba falla, aplicar el ciclo de 5 pasos (*Reproduce $\rightarrow$ Localize $\rightarrow$ Reduce $\rightarrow$ Fix $\rightarrow$ Guard*). |
+| **Skills Asignadas** | • `systematic-debugging` (TDD)<br>• `debug-strategy` | • Regla "Beyoncé": *If you liked it, put a test on it* (Regla 17.3).<br>• Si una prueba falla, aplicar el ciclo de 5 pasos (*Reproduce $\rightarrow$ Localize $\rightarrow$ Reduce $\rightarrow$ Fix $\rightarrow$ Guard*). |
 | **Gobernanza `AGENTS.md`** | • **Regla 13 (CWE-390 / Fail-Visible)**<br>• **Regla 17.4 (Stop-the-Line)** | • **0 bloques `catch { }` vacíos.** Toda captura debe emitir advertencia o log detallado.<br>• Ante cualquier fallo en el arnés (`ExitCode 1`), **se detiene la línea de producción**; prohibido avanzar hasta resolver la causa raíz. |
 
 ---
@@ -80,7 +80,7 @@
 
 | Dimensión | Asignación Obligatoria | Protocolo de Ejecución |
 | :--- | :--- | :--- |
-| **Skills Asignadas** | • `code-review` / `code-review-and-quality`<br>• `holistic-audit`<br>• `log-forensics` | • Auditoría en 5 ejes: Sintaxis AST, UTF-8 BOM, CWE-390, STA threading en GUIs, y tipado estricto.<br>• Alcance repo-wide: extender correcciones al 100% de los scripts del proyecto.<br>• Lectura estructural de logs con grep físico; prohibido el sesgo de confirmación (Regla 12). |
+| **Skills Asignadas** | • `code-review`<br>• `holistic-audit`<br>• `log-forensics` | • Auditoría en 5 ejes: Sintaxis AST, UTF-8 BOM, CWE-390, STA threading en GUIs, y tipado estricto.<br>• Alcance repo-wide: extender correcciones al 100% de los scripts del proyecto.<br>• Lectura estructural de logs con grep físico; prohibido el sesgo de confirmación (Regla 12). |
 | **Gobernanza `AGENTS.md`** | • **Regla 0 (Revisión de `git diff`)**<br>• **Regla 16 (Determinismo)**<br>• **Regla 17.1 (Matriz Anti-Racionalización)**<br>• **Regla 19 (Tribunal de Fuentes Oficiales)** | • Auditar `git diff` línea por línea antes de preparar el commit.<br>• Prohibido declarar "completado" sin artefacto verificado en disco (bytes > 0, hash SHA-256).<br>• Aplicar la tabla de rechazo incondicional contra excusas típicas del agente.<br>• Verificar que ninguna clave o tweak introducido sea un placebo o comando deprecado. |
 | **Herramientas Locales** | • `tools/sysinternals/sigcheck64.exe` | • Certificar firmas Authenticode y WHQL de controladores inyectados. |
 
@@ -93,7 +93,7 @@
 | Dimensión | Asignación Obligatoria | Protocolo de Ejecución |
 | :--- | :--- | :--- |
 | **Servidores MCP** | • **`memory`** (`add_observations`, `create_entities`)<br>• **`github`** (`push_files`, `create_pull_request`) | • Registrar las observaciones técnicas y lecciones aprendidas en el grafo persistente.<br>• Sincronizar ramas y commits limpios en el remoto si aplica. |
-| **Supervisión Automática** | • **Regla 7 (Watchdog de Tareas / `schedule`)** | • Antes de ejecutar `git commit` con pre-commit hooks (~75s), emitir aviso visible y programar un temporizador de supervisión `schedule`. |
+| **Supervisión Automática** | • **Regla 7 (Watchdog de Tareas / `schedule`)** | • Antes de ejecutar `git commit` con pre-commit hooks (~8s optimizado en PLAN-0162), emitir aviso visible y programar un temporizador de supervisión `schedule`. |
 | **Skills Asignadas** | • `git-workflow`<br>• `memory-protocol`<br>• `ecosystem-sync` | • Preparar commits atómicos y limpios exclusivamente de código fuente y documentación.<br>• Actualizar documentación en cascada (`README.md`, guías, planes) tratando docs como código. |
 | **Gobernanza `AGENTS.md`** | • **Regla 6 (Cero Binarios Pesados en Git)**<br>• **Regla 10 (Mantenimiento en Cascada)** | • Prohibido commitear archivos `.iso`, `.wim`, `.esd`, `.vhdx`, o `.msu`.<br>• Actualizar el estado del plan en `docs/plans/README.md` a `COMPLETADO`. |
 

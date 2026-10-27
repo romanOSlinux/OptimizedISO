@@ -209,6 +209,18 @@ Assert-MockTest -Name "Core Parking deshabilitado (UnparkAll) en computo Zen con
 Assert-MockTest -Name "DisplayName contextualizado con dGPU activa" -Condition ($policy8600G_dGPU.DisplayName -match 'dGPU Activa')
 
 # -----------------------------------------------------------------------------
+# CASO 8: Intel Modern Symmetric (Core i7-10700K - Skylake/Comet Lake con HWP)
+# -----------------------------------------------------------------------------
+Write-Host "`n>>> [8/8] Evaluando Arquetipo: Intel Modern Symmetric (Core i7-10700K)..." -ForegroundColor Yellow
+$mock10700K = New-MockHardwareProfile -CpuName "Intel(R) Core(TM) i7-10700K CPU @ 3.80GHz" -CpuVendor "Intel" -Cores 8 -Threads 16 -MaxClockMHz 5100
+$policy10700K = Get-RomanOSCpuArchitecturePolicy -HardwareInfo $mock10700K
+
+Assert-MockTest -Name "Familia de silicio clasificada como Intel_Modern_Symmetric (No cae en Generic_x86_Fallback)" -Condition ($policy10700K.ArchitectureFamily -eq 'Intel_Modern_Symmetric')
+Assert-MockTest -Name "EnergyPerformancePreference = 0 para HWP Speed Shift" -Condition ($policy10700K.EnergyPerformancePreference -eq 0)
+Assert-MockTest -Name "Win32PrioritySeparation = 38 (Ring Bus simetrico sin Thread Director)" -Condition ($policy10700K.Win32PrioritySeparation -eq 38)
+Assert-MockTest -Name "Core Parking deshabilitado (UnparkAll)" -Condition ($policy10700K.CoreParkingPolicy -eq 'UnparkAll')
+
+# -----------------------------------------------------------------------------
 # RESUMEN GLOBAL DE RESULTADOS
 # -----------------------------------------------------------------------------
 Write-Host "`n==========================================================================" -ForegroundColor Cyan

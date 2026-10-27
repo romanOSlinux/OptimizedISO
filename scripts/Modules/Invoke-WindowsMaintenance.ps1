@@ -921,7 +921,7 @@ if ($runMod3) {
     }
 
     # 3.B Purgado de colas congeladas de WER y Logs de Telemetria
-    if ($doWerCrash) {
+    if ($doWerDumps) {
         $werPaths = @(
             "$env:ProgramData\Microsoft\Windows\WER\ReportArchive",
             "$env:ProgramData\Microsoft\Windows\WER\ReportQueue",
@@ -1039,7 +1039,7 @@ if ($runMod4) {
     }
 
     # 4.D Crash Dumps y Volcados de Memoria
-    if ($doWerCrash) {
+    if ($doWerDumps) {
         Write-SubStep "Buscando volcados de memoria y crash dumps obsoletos..."
         if (Test-Path "$env:WINDIR\MEMORY.DMP") { Remove-Item "$env:WINDIR\MEMORY.DMP" -Force -ErrorAction SilentlyContinue }
         if (Test-Path "$env:WINDIR\Minidump")   { Remove-PathSilently -Path "$env:WINDIR\Minidump" -ContentsOnly | Out-Null }

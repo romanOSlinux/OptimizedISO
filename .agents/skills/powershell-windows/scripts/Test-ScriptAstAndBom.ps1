@@ -6,8 +6,12 @@
 [CmdletBinding()]
 param(
     [Parameter(Position = 0, Mandatory = $false)]
-    [string]$Path = "c:\OptimizedISO"
+    [Alias('FilePath', 'TargetPath')]
+    [string]$Path = ""
 )
+
+$defaultRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..\..\..")).Path
+if ([string]::IsNullOrWhiteSpace($Path)) { $Path = $defaultRoot }
 
 if (-not (Test-Path $Path)) {
     Write-Host "[ERROR] La ruta '$Path' no existe." -ForegroundColor Red
@@ -18,7 +22,7 @@ $targetFiles = @()
 if ((Get-Item $Path) -is [System.IO.DirectoryInfo]) {
     $targetFiles = Get-ChildItem -Path $Path -Include "*.ps1","*.psm1","*.psd1" -Recurse -File |
         Where-Object { 
-            $_.FullName -notmatch '\\(\.git|pruebadeblot|scratch)\\'
+            $_.FullName -notmatch '\\(\.git|pruebadeblot|scratch|dist)\\'
         }
 } else {
     $targetFiles = @(Get-Item $Path)
@@ -58,7 +62,11 @@ foreach ($file in $targetFiles) {
     $errors = $null
     $ast = [System.Management.Automation.Language.Parser]::ParseInput($content, [ref]$tokens, [ref]$errors)
     
-    $relPath = $resolved.Replace("c:\OptimizedISO\", "")
+    $relPath = if ($resolved.StartsWith($defaultRoot, [System.StringComparison]::OrdinalIgnoreCase)) {
+        $resolved.Substring($defaultRoot.Length).TrimStart('\')
+    } else {
+        $file.Name
+    }
     $statusBOM = if ($isWebBootstrapper) {
         if ($bomValid) { "[NO-BOM ASCII OK]" } else { "[BOM / NON-ASCII ❌]" }
     } else {

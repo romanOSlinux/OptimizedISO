@@ -215,6 +215,11 @@ function global:Start-BitsTransfer {
     throw "BITS_STUB: simulacion intencional de fallo para verificar fallback a curl"
 }
 
+function global:Invoke-WebRequest {
+    param([string]$Uri, [string]$OutFile, [switch]$UseBasicParsing, $ErrorAction)
+    throw "WEBREQUEST_STUB: aislamiento de red en pruebas unitarias ($Uri)"
+}
+
 function global:dism {
     if (($args -join ' ') -match '/Get-WimInfo') {
         return @(

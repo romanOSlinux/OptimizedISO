@@ -174,12 +174,12 @@ $xamlString = @"
                 <TextBlock Text="romanOS Studio" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="24" FontWeight="SemiBold" VerticalAlignment="Center" HorizontalAlignment="Left" />
                 <Border HorizontalAlignment="Right" VerticalAlignment="Center" Background="{DynamicResource WindowBgBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="4" Padding="6,3">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock Text="ðŸŽ¨ " FontSize="11" VerticalAlignment="Center"/>
+                        <TextBlock Text="🎨 " FontSize="11" VerticalAlignment="Center"/>
                         <TextBlock Text="Tema: " Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" VerticalAlignment="Center" Margin="0,0,4,0"/>
                         <ComboBox x:Name="cmbThemeSelector" Width="180" Height="22" Background="{DynamicResource CardBgBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource CardBorderBrush}" FontSize="11" VerticalAlignment="Center">
-                            <ComboBoxItem Content="Cyber-Stealth (OpciÃ³n 1)" Tag="CyberStealth" IsSelected="True"/>
-                            <ComboBoxItem Content="Imperial Crimson (OpciÃ³n 2)" Tag="ImperialCrimson"/>
-                            <ComboBoxItem Content="OLED Midnight (OpciÃ³n 3)" Tag="OLEDMidnight"/>
+                            <ComboBoxItem Content="Cyber-Stealth (Opción 1)" Tag="CyberStealth" IsSelected="True"/>
+                            <ComboBoxItem Content="Imperial Crimson (Opción 2)" Tag="ImperialCrimson"/>
+                            <ComboBoxItem Content="OLED Midnight (Opción 3)" Tag="OLEDMidnight"/>
                             <ComboBoxItem Content="Classic Charcoal (Original)" Tag="ClassicCharcoal"/>
                         </ComboBox>
                     </StackPanel>
@@ -396,9 +396,12 @@ $xamlString = @"
                     <TextBlock Grid.Row="0" Text="Actualizaciones de Windows (Offline)" Foreground="#00E5FF" FontWeight="Bold" FontSize="15" Margin="0,0,0,10" />
                     <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,20">
                         <ComboBox x:Name="cmbUpdateVersion" Width="150" Margin="0,0,10,0">
-                            <ComboBoxItem Content="11_24H2" IsSelected="True" />
-                            <ComboBoxItem Content="11_25H2" />
+                            <ComboBoxItem Content="11_26H2" />
+                            <ComboBoxItem Content="11_25H2" IsSelected="True" />
+                            <ComboBoxItem Content="11_24H2" />
                             <ComboBoxItem Content="11_23H2" />
+
+
                             <ComboBoxItem Content="11_LTSC_2024" />
                         </ComboBox>
                         <Button x:Name="btnDownloadUpdates" Content="📥 Descargar Updates" Width="180" Background="#2C2C2C" Foreground="#00E5FF" BorderBrush="#00E5FF" BorderThickness="1" />
@@ -554,7 +557,7 @@ try {
                 if (Get-Command 'Apply-RomanOSGuiTheme' -ErrorAction SilentlyContinue) {
                     Apply-RomanOSGuiTheme -Window $window -ThemeName $selectedTheme
                 }
-                Write-StudioLog "Tema visual cambiado dinÃ¡micamente a: $selectedTheme"
+                Write-StudioLog "Tema visual cambiado dinámicamente a: $selectedTheme"
             }
         })
     }

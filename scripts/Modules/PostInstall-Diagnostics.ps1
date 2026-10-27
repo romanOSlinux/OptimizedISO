@@ -211,7 +211,8 @@ try {
     $reportLines.Add("## 1. Almacenamiento y Huella del Sistema")
     $reportLines.Add("")
     try {
-        $sysDrive = (Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='C:'" -ErrorAction SilentlyContinue)
+        $sysDriveId = if ($env:SystemDrive) { $env:SystemDrive } else { 'C:' }
+        $sysDrive = (Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='$sysDriveId'" -ErrorAction SilentlyContinue)
         if ($sysDrive) {
             $totalGB = [math]::Round($sysDrive.Size / 1GB, 2)
             $freeGB  = [math]::Round($sysDrive.FreeSpace / 1GB, 2)
@@ -472,7 +473,8 @@ try {
     }
 
     # Busqueda local de drivers (SearchOrderConfig = 0)
-    $searchOrder = (Get-ItemProperty "HKLM:\SOFTWARE\Policies\Microsoft\Windows\DriverSearching" -Name SearchOrderConfig -ErrorAction SilentlyContinue).SearchOrderConfig
+    $searchOrder = (Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\DriverSearching" -Name SearchOrderConfig -ErrorAction SilentlyContinue).SearchOrderConfig
+    if ($null -eq $searchOrder) { $searchOrder = (Get-ItemProperty "HKLM:\SOFTWARE\Policies\Microsoft\Windows\DriverSearching" -Name SearchOrderConfig -ErrorAction SilentlyContinue).SearchOrderConfig }
     if ($searchOrder -eq 0) {
         $passedChecks.Add("Politica de busqueda de controladores local-only verificada.")
         $reportLines.Add("- **Busqueda de Controladores:** Local-Only (SearchOrderConfig=0) [OK]")

@@ -399,10 +399,10 @@ function Set-Reg {
                 try {
                     $regExpOut = & reg.exe export $nativePath $backupFile /y 2>&1
                     if ($LASTEXITCODE -ne 0) {
-                        Write-WarnEntry -Message "reg.exe export retornó código no exitoso ($LASTEXITCODE) para $($nativePath): $regExpOut" -Cause "Código de salida no cero"
+                        Write-LogEntry -Level "WARN" -Message "reg.exe export retornó código no exitoso ($LASTEXITCODE) para $($nativePath): $regExpOut"
                     }
                 } catch {
-                    Write-WarnEntry -Message "No se pudo exportar copia previa de registro para $nativePath" -Cause $_.Exception.Message
+                    Write-LogEntry -Level "WARN" -Message "No se pudo exportar copia previa de registro para $nativePath ($($_.Exception.Message))"
                 }
             }
         }
@@ -558,6 +558,7 @@ if ($hwProfileObj) {
     $isGaming         = $hwProfileObj.GPU.HasDedicatedGpu
     $is_iGPU          = $hwProfileObj.GPU.HasIntegratedGpu
     $gpuLabel         = $hwProfileObj.GPU.GpuSummary
+    $gpuObjs          = @($hwProfileObj.GPU.Devices)
     $hasNpu           = $hwProfileObj.NPU.HasNpu
     $npuName          = $hwProfileObj.NPU.DeviceName
     $hwProfile        = $hwProfileObj.Profile.DisplayName
@@ -589,6 +590,7 @@ if ($hwProfileObj) {
     $isGaming = $false
     $is_iGPU  = $false
     $gpuLabel = 'GPU Estandar'
+    $gpuObjs  = @(Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue)
     $hasNpu   = $false
     $npuName  = 'Ausente'
     $hwProfile = if ($isLaptop) { 'NOTEBOOK' } else { 'PC ESCRITORIO' }
@@ -2210,7 +2212,7 @@ $adaptiveTweaks += [PSCustomObject]@{
     Name='Deshabilitar Nagle Algorithm (TCP No-Delay)'
     # [FIX-PS51] Ternario inline dentro de hashtable literal confunde al parser PS5.1.
     Recomendado = $(if ($isGaming) { 'SI - Gaming online: reduce micro-latencia TCP en juegos competitivos' } else { 'Opcional - Solo util si juegas online competitivo' })
-    Desc='Deshabilita el buffering TCP (TcpNoDelay=1, TcpAckFrequency=1) en el adaptador de red activo.'
+    Desc='Deshabilita el buffering TCP (TcpNoDelay=1 preservando RFC 1122 Delayed ACK) en el adaptador de red activo.'
 }
 
 if (-not $Unattended) {

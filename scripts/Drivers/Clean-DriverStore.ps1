@@ -123,7 +123,7 @@ foreach ($grp in $grouped) {
         # Conservar el primero (más nuevo) o el que esté en uso activo
         for ($i = 0; $i -lt $sorted.Count; $i++) {
             $item = $sorted[$i]
-            if (-not $item.InUse) {
+            if (-not $item.InUse -and ($i -gt 0 -or @($sorted | Where-Object { $_.InUse }).Count -gt 0)) {
                 # Solo eliminar si NO es el único y NO está en uso
                 $candidates.Add($item)
             }

@@ -424,6 +424,7 @@ function Get-OnlineWindowsReleases {
 
     if (-not $onlineSuccess -or $discoveredList.Count -eq 0) {
         $discoveredList.Clear()
+        $discoveredList.Add([PSCustomObject]@{ Key="11_26H2"; DisplayName="Windows 11 26H2 (Build 26300)"; Tag="Canal General 26H2 (Platform 26100/26300)"; Version="11_26H2"; Build="26300"; Family="Windows 11"; Channel="General Availability" })
         $discoveredList.Add([PSCustomObject]@{ Key="11_25H2"; DisplayName="Windows 11 25H2 (Build 26200)"; Tag="Última versión anual GA"; Version="11_25H2"; Build="26200"; Family="Windows 11"; Channel="General Availability" })
         $discoveredList.Add([PSCustomObject]@{ Key="11_24H2"; DisplayName="Windows 11 24H2 (Build 26100)"; Tag="Canal General y Base LTSC 2024"; Version="11_24H2"; Build="26100"; Family="Windows 11"; Channel="General Availability" })
         $discoveredList.Add([PSCustomObject]@{ Key="11_23H2"; DisplayName="Windows 11 23H2 (Build 22631)"; Tag="Versión previa activa y madura"; Version="11_23H2"; Build="22631"; Family="Windows 11"; Channel="General Availability" })
@@ -602,6 +603,7 @@ $currentEditionLinks = $specialEditionLinks[$Version]
 
 # Mapeo de MediaCreationTool por version (SOLO para ediciones Consumer)
 $mctSources = @{
+    "11_26H2"  = @{ Url = "https://go.microsoft.com/fwlink/?linkid=2156295"; Name = "MediaCreationTool_Win11_26H2.exe"; Build = "26300" }
     "11_25H2"  = @{ Url = "https://go.microsoft.com/fwlink/?linkid=2156295"; Name = "MediaCreationTool_Win11_25H2.exe"; Build = "26200" }
     "11_24H2"  = @{ Url = "https://go.microsoft.com/fwlink/?linkid=2156295"; Name = "MediaCreationTool_Win11_24H2.exe"; Build = "26100" }
     "11_23H2"  = @{ Url = "https://go.microsoft.com/fwlink/?linkid=2156295"; Name = "MediaCreationTool_Win11_23H2.exe"; Build = "22631" }

@@ -259,8 +259,9 @@ function Get-SystemHardwareProfile {
     #    - Intel 12th-14th Gen (i5/i7/i9 12xxx-14xxx con P+E cores)
     #    - Intel Core 3/5/7 Series 1 (e.g. Core 5 120U, Core 7 150U)
     $isIntelUltra     = ($cpuVendor -eq 'Intel' -and $cpuName -match 'Core.*Ultra')
-    $isIntelAlderRap  = ($cpuVendor -eq 'Intel' -and ($cpuName -match 'i[579]-1[2-4][0-9]{3}') -and ($cpuThreads -gt ($cpuCores * 1.2)) -and ($cpuCores -gt 4))
-    $isHybridCPU      = ($isIntelUltra -or $isIntelAlderRap)
+    $isIntelCoreSer12 = ($cpuVendor -eq 'Intel' -and $cpuName -match 'Core(?:\(TM\))?\s+[3579]\s+[12][0-9]{2}[A-Z]?')
+    $isIntelAlderRap  = ($cpuVendor -eq 'Intel' -and ($cpuName -match 'i[579]-1[2-4][0-9]{3}') -and (($cpuThreads -gt ($cpuCores * 1.15)) -or ($cpuCores -ge 10)) -and ($cpuCores -gt 4))
+    $isHybridCPU      = ($isIntelUltra -or $isIntelCoreSer12 -or $isIntelAlderRap)
 
     # 2. Intel E-Core Only (Alder Lake-N: N95, N100, N200, N300, i3-N305)
     $isEcoreOnly      = ($cpuVendor -eq 'Intel' -and ($cpuName -match 'Processor\s+N[0-9]{2,3}' -or $cpuName -match 'i3-N[0-9]{3}'))
@@ -738,9 +739,9 @@ function Get-SystemHardwareProfile {
     } elseif ($cpuVendor -eq 'Intel' -and ($cpuName -match 'i[3579]-[2-5][0-9]{3}' -or $cpuName -match 'Core 2|Pentium [G|E]|Celeron [G|E]|Core.*[1-5]th Gen')) {
         $archFamily = 'Intel_Legacy_PreHwp'
         $archDisplayName = 'Intel Legacy Pre-HWP (Haswell/Ivy/Sandy Bridge sin Speed Shift)'
-    } elseif ($cpuVendor -eq 'Intel' -and $isLegacyIntel) {
+    } elseif ($cpuVendor -eq 'Intel' -and ($isLegacyIntel -or ($isIntel12thPlus -and -not $isHybridCPU -and -not $isEcoreOnly))) {
         $archFamily = 'Intel_Modern_Symmetric'
-        $archDisplayName = 'Intel Skylake a Rocket Lake (HWP Speed Shift Simetrico)'
+        $archDisplayName = 'Intel Skylake a Raptor Lake P-Core Simetrico (HWP Speed Shift)'
     }
 
     # =========================================================================
@@ -1587,6 +1588,21 @@ function Get-RomanOSCpuArchitecturePolicy {
                 PowerThrottlingMode         = 'DisabledGlobal'
                 AffinityDpcStrategy         = 'SingleCcxContainment'
                 Rationale                   = 'Silicio dividido en multiples complejos CCX con latencia de 140ns en Infinity Fabric. Se prioriza contencion de afinidad a un solo CCX para procesos criticos.'
+            }
+        }
+        'Intel_Modern_Symmetric' {
+            return [PSCustomObject]@{
+                ArchitectureFamily          = 'Intel_Modern_Symmetric'
+                DisplayName                 = 'Intel Skylake a Raptor Lake P-Core Simetrico (HWP Speed Shift)'
+                ProcThrottleMinPercent      = 5
+                ProcThrottleMaxPercent      = 100
+                EnergyPerformancePreference = 0
+                CoreParkingPolicy           = 'UnparkAll'
+                LargeSystemCache            = 0
+                Win32PrioritySeparation     = 38
+                PowerThrottlingMode         = 'DisabledGlobal'
+                AffinityDpcStrategy         = 'SpreadAcrossCPUs'
+                Rationale                   = 'Silicio Intel simetrico con Hardware P-States (Speed Shift HWP) sin nucleos E asimetricos. EPP = 0, PROCTHROTTLEMIN = 5% y Win32PrioritySeparation = 38 para maxima respuesta en primer plano.'
             }
         }
         'Intel_Legacy_PreHwp' {

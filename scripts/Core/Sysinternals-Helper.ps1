@@ -41,10 +41,38 @@ function Get-SysinternalsToolPath {
     return $null
 }
 
-function Test-DriverSignature {
+function Convert-SysinternalsBytesToString {
     [CmdletBinding()]
     param(
+        [Parameter(Mandatory = $true)]
+        [byte[]]$RawBytes
+    )
+
+    if ($null -eq $RawBytes -or $RawBytes.Length -eq 0) {
+        return ""
+    }
+
+    # Detectar BOM UTF-16LE (0xFF 0xFE) o patrón UTF-16LE (byte nulo en índice impar)
+    if (($RawBytes.Length -ge 2 -and $RawBytes[0] -eq 0xFF -and $RawBytes[1] -eq 0xFE) -or
+        ($RawBytes.Length -ge 4 -and $RawBytes[1] -eq 0x00 -and $RawBytes[3] -eq 0x00)) {
+        $offset = if ($RawBytes[0] -eq 0xFF -and $RawBytes[1] -eq 0xFE) { 2 } else { 0 }
+        return [System.Text.Encoding]::Unicode.GetString($RawBytes, $offset, $RawBytes.Length - $offset)
+    }
+
+    # Detectar BOM UTF-8 (0xEF 0xBB 0xBF)
+    if ($RawBytes.Length -ge 3 -and $RawBytes[0] -eq 0xEF -and $RawBytes[1] -eq 0xBB -and $RawBytes[2] -eq 0xBF) {
+        return [System.Text.Encoding]::UTF8.GetString($RawBytes, 3, $RawBytes.Length - 3)
+    }
+
+    return [System.Text.Encoding]::UTF8.GetString($RawBytes)
+}
+
+function Test-DriverSignature {
+    [CmdletBinding()]
+    [Alias('Test-BinarySignatureWHQL')]
+    param(
         [Parameter(Mandatory = $true, Position = 0)]
+        [Alias('Path', 'TargetPath')]
         [string]$FilePath
     )
 
@@ -59,30 +87,30 @@ function Test-DriverSignature {
         return $null
     }
 
-    $tempOut = "$env:TEMP\sigcheck_out_$([guid]::NewGuid().ToString('N')).bin"
+    $tempOut = Join-Path $env:TEMP "sigcheck_out_$([guid]::NewGuid().ToString('N')).bin"
     try {
         $argsList = "-accepteula -nobanner -a -c `"$FilePath`""
-        $proc = Start-Process -FilePath $sigcheck -ArgumentList $argsList -NoNewWindow -Wait -PassThru -RedirectStandardOutput $tempOut
-        
+        $null = Start-Process -FilePath $sigcheck -ArgumentList $argsList -NoNewWindow -Wait -PassThru -RedirectStandardOutput $tempOut
+
         if (Test-Path -LiteralPath $tempOut) {
             $rawBytes = [System.IO.File]::ReadAllBytes($tempOut)
             if ($rawBytes.Length -gt 2) {
-                $text = [System.Text.Encoding]::Unicode.GetString($rawBytes)
+                $text = Convert-SysinternalsBytesToString -RawBytes $rawBytes
                 $csvData = $text | ConvertFrom-Csv -ErrorAction SilentlyContinue
                 if ($csvData) {
-                    $item = $csvData[0]
+                    $item = @($csvData)[0]
                     $isSigned = ($item.Verified -eq 'Signed')
                     return [PSCustomObject]@{
-                        FilePath     = $FilePath
-                        Verified     = $item.Verified
-                        IsSigned     = $isSigned
-                        Publisher    = $item.Publisher
-                        Description  = $item.Description
-                        Product      = $item.Product
-                        Version      = $item.'Product Version'
-                        MachineType  = $item.'Machine Type'
-                        CatalogFile  = $item.'Catalog file'
-                        Signers      = $item.Signers
+                        FilePath    = $FilePath
+                        Verified    = $item.Verified
+                        IsSigned    = $isSigned
+                        Publisher   = $item.Publisher
+                        Description = $item.Description
+                        Product     = $item.Product
+                        Version     = $item.'Product Version'
+                        MachineType = $item.'Machine Type'
+                        CatalogFile = $item.'Catalog file'
+                        Signers     = $item.Signers
                     }
                 }
             }
@@ -111,20 +139,20 @@ function Get-SysinternalsAutoruns {
         return @()
     }
 
-    $tempOut = "$env:TEMP\autoruns_out_$([guid]::NewGuid().ToString('N')).bin"
+    $tempOut = Join-Path $env:TEMP "autoruns_out_$([guid]::NewGuid().ToString('N')).bin"
     try {
         $argList = @('-accepteula', '-nobanner', '-c', "-a $Category")
         if ($HideMicrosoft) {
             $argList += '-m'
         }
 
-        $proc = Start-Process -FilePath $autorunsc -ArgumentList ($argList -join ' ') -NoNewWindow -Wait -PassThru -RedirectStandardOutput $tempOut
+        $null = Start-Process -FilePath $autorunsc -ArgumentList ($argList -join ' ') -NoNewWindow -Wait -PassThru -RedirectStandardOutput $tempOut
         if (Test-Path -LiteralPath $tempOut) {
             $rawBytes = [System.IO.File]::ReadAllBytes($tempOut)
             if ($rawBytes.Length -gt 2) {
-                $text = [System.Text.Encoding]::Unicode.GetString($rawBytes)
+                $text = Convert-SysinternalsBytesToString -RawBytes $rawBytes
                 $csv = $text | ConvertFrom-Csv -ErrorAction SilentlyContinue
-                return $csv
+                return @($csv)
             }
         }
     } finally {
@@ -136,6 +164,7 @@ function Get-SysinternalsAutoruns {
 
 function Get-CpuCoreTopology {
     [CmdletBinding()]
+    [Alias('Get-CpuSiliconTopology')]
     param()
 
     $coreinfo = Get-SysinternalsToolPath -ToolName 'Coreinfo64.exe'
@@ -144,13 +173,13 @@ function Get-CpuCoreTopology {
         return $null
     }
 
-    $tempOut = "$env:TEMP\coreinfo_out_$([guid]::NewGuid().ToString('N')).bin"
+    $tempOut = Join-Path $env:TEMP "coreinfo_out_$([guid]::NewGuid().ToString('N')).bin"
     try {
-        $proc = Start-Process -FilePath $coreinfo -ArgumentList '-accepteula -nobanner -f' -NoNewWindow -Wait -PassThru -RedirectStandardOutput $tempOut
+        $null = Start-Process -FilePath $coreinfo -ArgumentList '-accepteula -nobanner -f' -NoNewWindow -Wait -PassThru -RedirectStandardOutput $tempOut
         if (Test-Path -LiteralPath $tempOut) {
             $rawBytes = [System.IO.File]::ReadAllBytes($tempOut)
             if ($rawBytes.Length -gt 2) {
-                $text = [System.Text.Encoding]::Unicode.GetString($rawBytes)
+                $text = Convert-SysinternalsBytesToString -RawBytes $rawBytes
                 $lines = $text -split "`r?`n"
                 $flags = @{}
                 foreach ($line in $lines) {
@@ -175,6 +204,9 @@ function Get-CpuCoreTopology {
     return $null
 }
 
+Set-Alias -Name Test-BinarySignatureWHQL -Value Test-DriverSignature -ErrorAction SilentlyContinue
+Set-Alias -Name Get-CpuSiliconTopology   -Value Get-CpuCoreTopology -ErrorAction SilentlyContinue
+
 if ($ExecutionContext.SessionState.Module) {
-    Export-ModuleMember -Function Get-SysinternalsToolPath, Test-DriverSignature, Get-SysinternalsAutoruns, Get-CpuCoreTopology -ErrorAction SilentlyContinue
+    Export-ModuleMember -Function Get-SysinternalsToolPath, Test-DriverSignature, Get-SysinternalsAutoruns, Get-CpuCoreTopology -Alias Test-BinarySignatureWHQL, Get-CpuSiliconTopology -ErrorAction SilentlyContinue
 }

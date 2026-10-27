@@ -176,7 +176,7 @@ function Crear-CuentaNueva {
     } else {
         Write-Host "No se encontraron grupos, o no se pudo verificar. Se agrega a Administradores por defecto."
         try {
-            Add-LocalGroupMember -Group "Administradores" -Member $script:NewUserName -ErrorAction Stop
+            Add-LocalGroupMember -SID "S-1-5-32-544" -Member $script:NewUserName -ErrorAction Stop
             Write-Host "Agregado a Administradores." -ForegroundColor Green
         } catch {
             Write-Warning "No se pudo agregar a Administradores: $($_.Exception.Message)"

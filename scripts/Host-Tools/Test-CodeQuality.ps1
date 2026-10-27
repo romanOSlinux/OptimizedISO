@@ -3,7 +3,7 @@
     romanOS Host Tool - Auditoría de Calidad Estática de Código (PSScriptAnalyzer)
 .DESCRIPTION
     Audita scripts de PowerShell y Batch en el repositorio OptimizedISO:
-    1. Verifica codificación UTF-8 con BOM en .ps1/.psm1/.psd1 y No-BOM en .cmd/.bat (Regla 4).
+    1. Verifica codificación UTF-8 con BOM en .ps1/.psm1/.psd1 (con excepción ASCII No-BOM para Lanzar-romanOS.ps1) y No-BOM en .cmd/.bat (Regla 4).
     2. Ejecuta PSScriptAnalyzer evaluando compatibilidad y buenas prácticas.
     3. Detecta bloques catch silenciosos o vacíos (CWE-390 / Regla 13).
 #>
@@ -40,7 +40,8 @@ if ($ScriptPath) {
         Write-Error "La ruta especificada no existe: $Path"
         exit 1
     }
-    $targetFiles = Get-ChildItem -Path $Path -Recurse -File -Include *.ps1, *.psm1, *.psd1, *.cmd, *.bat
+    $targetFiles = Get-ChildItem -Path $Path -Recurse -File -Include *.ps1, *.psm1, *.psd1, *.cmd, *.bat |
+        Where-Object { $_.FullName -notmatch '\\(\.git|scratch|dist)\\' }
 }
 
 Write-Host "======================================================================" -ForegroundColor Cyan
@@ -66,7 +67,14 @@ foreach ($file in $targetFiles) {
     $hasBOM = ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF)
 
     if ($ext -in @('.ps1', '.psm1', '.psd1')) {
-        if (-not $hasBOM) {
+        if ($file.Name -ieq 'Lanzar-romanOS.ps1') {
+            $nonAscii = $false
+            foreach ($b in $bytes) { if ($b -gt 127) { $nonAscii = $true; break } }
+            if ($hasBOM -or $nonAscii) {
+                Write-Host " [FAIL-ENC] $filePath -> Lanzar-romanOS.ps1 debe ser ASCII puro sin BOM para irm|iex (Regla 4)" -ForegroundColor Red
+                $encodingErrors++
+            }
+        } elseif (-not $hasBOM) {
             Write-Host " [FAIL-ENC] $filePath -> Falta UTF-8 BOM (Requerido para PS 5.1)" -ForegroundColor Red
             $encodingErrors++
         }
@@ -80,7 +88,6 @@ foreach ($file in $targetFiles) {
     # 2. Auditoría de Fallos Silenciosos (CWE-390 / Regla 13)
     if ($ext -in @('.ps1', '.psm1')) {
         $content = [System.IO.File]::ReadAllText($filePath)
-        # Buscar bloques catch vacios o con solo espacios / $null
         if ($content -match 'catch\s*\{\s*(\$null)?\s*\}') {
             Write-Host " [FAIL-CWE390] $filePath -> Bloque catch vacío o silencioso detectado" -ForegroundColor Red
             $cwe390Errors++

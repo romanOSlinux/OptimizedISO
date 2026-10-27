@@ -29,7 +29,7 @@ if (-not $PSCmdlet.ShouldProcess("Sistema", "Purgar descargas de actualizaciones
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 if (-not $isAdmin) {
     Write-Host "[UAC] Solicitando elevacion administrativa para purgar actualizaciones pendientes..." -ForegroundColor Yellow
-    $argList = @("-STA", "-NoProfile", "-ExecutionPolicy Bypass", "-File", "`"$PSCommandPath`"")
+    $argList = @("-STA", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "`"$PSCommandPath`"")
     if ($NoRestartServices) { $argList += "-NoRestartServices" }
     if ($Unattended) { $argList += "-Unattended" }
     Start-Process -FilePath "powershell.exe" -ArgumentList $argList -Verb RunAs

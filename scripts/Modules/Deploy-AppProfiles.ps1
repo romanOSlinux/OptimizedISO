@@ -421,7 +421,7 @@ if ($AutoDetectHardware) {
                 Write-DeployLog "[OK] Topologia de Hardware Detectada:" 'OK'
                 Write-DeployLog "     - CPU : $($hwProfile.Cpu.Name)" 'INFO'
                 Write-DeployLog "     - GPU : $($hwProfile.Gpu.GpuSummary)" 'INFO'
-                Write-DeployLog "     - Nivel de RAM: $($hwProfile.Memory.TotalPhysicalGB) GB" 'INFO'
+                Write-DeployLog "     - Nivel de RAM: $($hwProfile.RAM.TotalGiB) GB" 'INFO'
             }
         }
         catch {

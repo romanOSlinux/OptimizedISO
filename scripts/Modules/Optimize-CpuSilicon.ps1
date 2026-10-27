@@ -1,16 +1,16 @@
 ﻿<#
 .SYNOPSIS
-    Optimize-CpuSilicon.ps1 - Optimizador PolimÃ³rfico de CPU y Silicio Multi-Hardware
-    romanOS / OptimizedISO â€” PLAN-0150
+    Optimize-CpuSilicon.ps1 - Optimizador Polimórfico de CPU y Silicio Multi-Hardware
+    romanOS / OptimizedISO — PLAN-0150
 
 .DESCRIPTION
-    Aplica polÃ­ticas de kernel adaptativas segÃºn la microarquitectura de silicio detectada:
-      - Intel HeterogÃ©neo HÃ­brido (12th-14th & Core Ultra): Preserva Thread Director, EPP=33, Win32PrioritySeparation=2.
-      - AMD Dual-CCD AsimÃ©trico con 3D V-Cache (7900X3D/7950X3D): 50% Core Parking, Win32PrioritySeparation=2.
-      - AMD Zen 3/4/5 SimÃ©trico (5600X/7600X): PROCTHROTTLEMIN=5%, Win32PrioritySeparation=38, Core Unpark=100%.
-      - AMD APU MonolÃ­tica UMA (8600G/5600G): LargeSystemCache=0 estricto, GPU MSI SpreadAcrossCPUs.
-      - AMD Multi-CCX Temprano (Zen 1 / 1600): ContenciÃ³n de afinidad a un solo CCX.
-      - Intel Legacy Pre-HWP (Haswell 4ta Gen): PROCTHROTTLEMIN=100% (Ultimate clÃ¡sico por P-states lentos de 30ms).
+    Aplica políticas de kernel adaptativas según la microarquitectura de silicio detectada:
+      - Intel Heterogéneo Híbrido (12th-14th & Core Ultra): Preserva Thread Director, EPP=33, Win32PrioritySeparation=2.
+      - AMD Dual-CCD Asimétrico con 3D V-Cache (7900X3D/7950X3D): 50% Core Parking, Win32PrioritySeparation=2.
+      - AMD Zen 3/4/5 Simétrico (5600X/7600X): PROCTHROTTLEMIN=5%, Win32PrioritySeparation=38, Core Unpark=100%.
+      - AMD APU Monolítica UMA (8600G/5600G): LargeSystemCache=0 estricto, GPU MSI SpreadAcrossCPUs.
+      - AMD Multi-CCX Temprano (Zen 1 / 1600): Contención de afinidad a un solo CCX.
+      - Intel Legacy Pre-HWP (Haswell 4ta Gen): PROCTHROTTLEMIN=100% (Ultimate clásico por P-states lentos de 30ms).
 
     Cumplimiento estricto:
       - Regla 4: UTF-8 con BOM y compatibilidad Windows PowerShell 5.1.
@@ -71,7 +71,7 @@ if (-not $hw) {
     exit 1
 }
 
-# 2. Consultar politica canÃ³nica de silicio
+# 2. Consultar politica canónica de silicio
 $policy = if (Get-Command 'Get-RomanOSCpuArchitecturePolicy' -ErrorAction SilentlyContinue) {
     Get-RomanOSCpuArchitecturePolicy -HardwareInfo $hw
 } else {
@@ -149,7 +149,7 @@ if ($Action -eq "Optimize") {
         Write-Host "`n>>> Aplicando optimizacion de silicio..." -ForegroundColor Yellow
         $appliedChanges = 0
 
-        # 4.1 CalibraciÃ³n de Gobernador de EnergÃ­a (powercfg)
+        # 4.1 Calibración de Gobernador de Energía (powercfg)
         try {
             & powercfg /setacvalueindex scheme_current SUB_PROCESSOR PROCTHROTTLEMIN $policy.ProcThrottleMinPercent 2>&1 | Out-Null
             & powercfg /setacvalueindex scheme_current SUB_PROCESSOR PROCTHROTTLEMAX $policy.ProcThrottleMaxPercent 2>&1 | Out-Null
@@ -160,7 +160,7 @@ if ($Action -eq "Optimize") {
             Write-Warning "[Optimize-CpuSilicon] No se pudo configurar gobernador powercfg: $($_.Exception.Message)"
         }
 
-        # 4.2 CalibraciÃ³n de Core Parking
+        # 4.2 Calibración de Core Parking
         try {
             # Subgrupo Procesador (54533251-82be-4824-96c1-47b60b740d00)
             # Min Cores (0cc0ba11-302a-4307-ac84-2916ced570f4)
@@ -171,7 +171,7 @@ if ($Action -eq "Optimize") {
                 $appliedChanges++
                 Write-Host "  [OK] Core Unparking al 100% configurado en corriente alterna." -ForegroundColor Green
             } elseif ($policy.CoreParkingPolicy -eq 'AsymmetricX3D_50Percent') {
-                # Para X3D asimÃ©trico: permitir que el 50% de los nÃºcleos se estacionen (el CCD de frecuencia)
+                # Para X3D asimétrico: permitir que el 50% de los núcleos se estacionen (el CCD de frecuencia)
                 & powercfg /setacvalueindex scheme_current 54533251-82be-4824-96c1-47b60b740d00 0cc0ba11-302a-4307-ac84-2916ced570f4 50 2>&1 | Out-Null
                 & powercfg /setacvalueindex scheme_current 54533251-82be-4824-96c1-47b60b740d00 ea062031-0e34-4ff1-9b6d-eb10593ac08f 100 2>&1 | Out-Null
                 $appliedChanges++
@@ -184,7 +184,7 @@ if ($Action -eq "Optimize") {
             Write-Warning "[Optimize-CpuSilicon] No se pudo configurar Core Parking: $($_.Exception.Message)"
         }
 
-        # 4.3 Directivas de Registro de Kernel (Requieren ElevaciÃ³n si se ejecutan)
+        # 4.3 Directivas de Registro de Kernel (Requieren Elevación si se ejecutan)
         if ($isAdmin) {
             # LargeSystemCache
             try {

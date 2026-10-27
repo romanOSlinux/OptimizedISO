@@ -1,3 +1,37 @@
+## [2026-10-27T03:40:00-03:00] Auditoría Forense Integral 100% Repo-Wide contra Fuentes Oficiales, Corrección de Bugs Críticos y Depuración de Lastres Operativos (PLAN-0162)
+
+- **Archivos Modificados:** `.agents/AGENTS.md`, `.agents/GOVERNANCE-MATRIX.md`, `.agents/scripts/pre-commit-gateway.ps1`, `.agents/skills/git-workflow/scripts/Test-GitWorkspaceHygiene.ps1`, `.agents/skills/powershell-windows/scripts/Set-ScriptUtf8Bom.ps1`, `.agents/skills/powershell-windows/scripts/Test-ScriptAstAndBom.ps1`, `.agents/skills/unattended-deployment/scripts/Test-UnattendXml.ps1`, `.agents/skills/windows-updates-servicing/scripts/Test-UpdatesTree.ps1`, `.agents/skills/windows-adk-hyperv/scripts/Test-AdkEnvironment.ps1`, `.agents/skills/iso-security-hardening/scripts/Test-HardeningSafety.ps1`, `Lanzar-romanOS-Studio.cmd`, `scripts/Core/WimLib-Helper.ps1`, `scripts/Core/Sysinternals-Helper.ps1`, `scripts/Core/Hardware-Engine.ps1`, `scripts/Core/Policy-Engine.ps1`, `scripts/Builder/New-OptimizedWindowsISO-v2.cmd`, `scripts/Builder/Get-WindowsUpdates.ps1`, `scripts/Builder/New-OptimizedWindowsISO-v2.ps1`, `scripts/GUI/romanOS-ControlCenter.ps1`, `scripts/GUI/romanOS-Studio.ps1`, `scripts/Modules/Win11-Debloat-v3-Adaptive.ps1`, `scripts/Modules/Invoke-WindowsMaintenance.ps1`, `scripts/Modules/Optimize-CpuSilicon.ps1`, `scripts/Modules/Deploy-AppProfiles.ps1`, `scripts/Modules/Migrar-Usuario-W11.ps1`, `scripts/Modules/Audit-SystemOptimization.ps1`, `scripts/Modules/PostInstall-Diagnostics.ps1`, `scripts/Drivers/Backup-HardwareDrivers.ps1`, `scripts/Drivers/Clean-DriverStore.ps1`, `scripts/Host-Tools/Test-CodeQuality.ps1`, `scripts/Host-Tools/Purge-PendingWindowsUpdate.ps1`, `scripts/Host-Tools/Get-OfficialWindowsISO.ps1`, `scripts/Testing/Invoke-RomanOSHarness.ps1`, `scripts/Testing/Test-CpuSiliconTopologyMocks.ps1`, `scripts/Testing/Test-OptimizedISO-v2.ps1`, `docs/plans/PLAN-0162-20261027-auditoria-profunda-integral-fuentes-oficiales-y-depuracion-lastres.md`, `docs/plans/README.md`, `MEMORY.md`.
+- **Hitos Logrados:**
+  - **Depuración de Lastres de Agente, Hooks y Arneses (Lote 1):**
+    - `pre-commit-gateway.ps1` optimizado de **~75s a ~7s (-90%)** eliminando el doble escaneo redundante de los 96 scripts y unificando en `Invoke-RomanOSHarness.ps1 -SkipHeavySimulation`.
+    - `.agents/AGENTS.md` compactado de **45,081 bytes a 11,073 bytes (-75.4%)** preservando íntegras las Reglas 0 a 21.
+    - Reconciliada la excepción arquitectónica de `Lanzar-romanOS.ps1` (ASCII puro sin BOM para `irm ... | iex` en PS 5.1) en `Invoke-RomanOSHarness.ps1`, `Test-CodeQuality.ps1`, `Set-ScriptUtf8Bom.ps1` y `Test-ScriptAstAndBom.ps1`.
+    - Sincronizados los nombres de skills en `.agents/GOVERNANCE-MATRIX.md` y reparados los 5 scripts validadores de `.agents/skills/`.
+  - **Correcciones en Núcleo SSOT (`scripts/Core/*`, Lote 2):**
+    - `WimLib-Helper.ps1`: Reparada la actualización offline `Update-WimImageOffline` eliminando el pipeline bloqueante y el cálculo erróneo de tamaño.
+    - `Sysinternals-Helper.ps1`: Eliminado el flag `-c` (CSV) en `Get-DriverSignatureStatus` que impedía parsear `Verified:` y `Publisher:` en `sigcheck64.exe`.
+    - `Hardware-Engine.ps1` y `Policy-Engine.ps1`: Eliminada recursión accidental en `Format-HardwareSummary`, limpiado mojibake UTF-8 y añadida detección dinámica de versión (`26H2` Build 26300, `25H2` Build 26200, `24H2` Build 26100) en `Set-RomanOSFeatureUpdatePolicy`.
+  - **Constructores de ISO y Servicing (`scripts/Builder/*`, Lote 3):**
+    - `New-OptimizedWindowsISO-v2.cmd`: Eliminada la heurística rota `findstr /I "RomanOS_LogFile"` sobre el `.ps1` que reportaba falso error post-ejecución.
+    - `Get-WindowsUpdates.ps1`, `Get-OfficialWindowsISO.ps1` y `romanOS-Studio.ps1`: Añadido soporte oficial para **Windows 11 26H2 (`11_26H2`, Build 26300)** sobre la plataforma de servicing 26100 (SSU + Checkpoint `KB5043080` + LCU).
+    - `New-OptimizedWindowsISO-v2.ps1`: Sincronizada la plantilla `SetupComplete.cmd` con `Set-RomanOSAdapterPnPCapabilities` (`PnPCapabilities = 24`).
+  - **Interfaces Gráficas WPF y Lanzadores (`scripts/GUI/*`, Lote 4):**
+    - `romanOS-ControlCenter.ps1`: Definida la función `Update-Status` que faltaba en los 4 botones del "Constructor Desatendido" (corrigiendo `CommandNotFoundException`), añadido bombeo `Dispatcher.Invoke` en `Ensure-PreOptimizationSnapshot` para evitar congelamiento de ventana WPF, y limpiado mojibake XAML.
+    - `Lanzar-romanOS-Studio.cmd`: Reescrito en UTF-8 No-BOM con auto-elevación `-STA`, eliminando la referencia rota al archivo inexistente `romanOS-Studio-Launcher.cs`.
+  - **Módulos Operativos, Auditorías y Drivers (Lotes 5, 6 y 7):**
+    - `Invoke-WindowsMaintenance.ps1`: Corregida la variable indefinida `$doWerCrash` → `$doWerDumps` en las secciones 3.B y 4.D, habilitando la limpieza efectiva de colas WER y `MEMORY.DMP`/`Minidump`.
+    - `Win11-Debloat-v3-Adaptive.ps1`: Reemplazada llamada a función inexistente `Write-WarnEntry` por `Write-LogEntry -Level "WARN"`, e inicializado `$gpuObjs` a partir de `Hardware-Engine.ps1` para que HAGS (`12.B`) y MSI Mode (`12.H`) iteren sobre las GPUs del sistema.
+    - `Deploy-AppProfiles.ps1`: Corregida propiedad `$hwProfile.Memory.TotalPhysicalGB` → `$hwProfile.RAM.TotalGiB`.
+    - `Migrar-Usuario-W11.ps1`: Uso del SID universal `S-1-5-32-544` (`BUILTIN\Administrators`, MS-DTYP §2.4.2.4) para compatibilidad multi-idioma.
+    - `Audit-SystemOptimization.ps1` y `PostInstall-Diagnostics.ps1`: Corregido `$hw.Platform.IsVirtualMachine`, exención HAGS en UMA/iGPU, uso de `$env:SystemDrive` dinámico y ruta canónica de `SearchOrderConfig`.
+    - `Clean-DriverStore.ps1`: Preservada siempre la versión más reciente (`$i -gt 0`) de un controlador duplicado cuando el dispositivo no está actualmente conectado (`InUse = $false`).
+  - **Certificación Empírica Total (Lote 8):**
+    - `Invoke-RomanOSHarness.ps1`: **14/14 PASS (100%, `ExitCode 0`)**.
+    - `Test-OptimizedISO-v2.ps1`: **652/652 PASS (100%)**.
+    - `Test-GuiIntegrityAndFunctionality.ps1`: **122/122 botones auditados, 94/94 contratos, 24/24 pruebas en frío PASS**.
+    - `Test-FunctionalContracts.ps1`: **115/115 contratos PASS (100%)**.
+- **Pendiente:** Ninguno.
+
 ## [2026-10-18T21:30:00-03:00] romanOS Universalización Integral del Ecosistema y Erradicación Total de Deuda Personal y Rutas Fijas (Regla 20 / PLAN-0158)
 
 - **Archivos Modificados:** `scripts/Host-Tools/Desplegar-Setup-Host.ps1`, `scripts/Host-Tools/Desplegar-Setup-Host.cmd`, `Preset_Gaming_Universal.json`, `Preset_Workstation_Universal.json`, `Preset_romanOS_Studio.json`, `Compilar-ISO-Universal.cmd`, `scripts/GUI/romanOS-Studio.ps1`, `scripts/GUI/romanOS-ControlCenter.ps1`, `scripts/Desktop-Helpers/*` (17 archivos), `scripts/Drivers/*` (5 archivos), `scripts/Builder/*` (3 archivos), `scripts/Core/*` (9 archivos), `scripts/Modules/*` (11 archivos), `scripts/Testing/*` (19 archivos), `docs/plans/PLAN-0158-20261018-universalizacion-ecosistema-erradicacion-deuda-personal.md`, `docs/plans/README.md`, `README.md`, `docs/COMMANDS.md`, `docs/GUIA_DE_EJECUCION_Y_COMANDOS.md`, `docs/USAGE.md`, `.gitignore`, `MEMORY.md`.

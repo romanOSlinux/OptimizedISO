@@ -226,7 +226,7 @@ $cs = Get-CimInstance Win32_ComputerSystem -ErrorAction SilentlyContinue
 $cpu = Get-CimInstance Win32_Processor -ErrorAction SilentlyContinue | Select-Object -First 1
 
 $isLaptop = if ($hw) { $hw.Platform.IsLaptop } else { ($null -ne (Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue)) }
-$isVM     = if ($hw) { $hw.Platform.IsVM } else { ($cs.Model -match 'Virtual|Hyper-V|VMware|KVM|QEMU|VirtualBox') }
+$isVM     = if ($hw) { $hw.Platform.IsVirtualMachine } else { ($cs.Model -match 'Virtual|Hyper-V|VMware|KVM|QEMU|VirtualBox') }
 $ramTotalGiB = if ($hw) { $hw.RAM.TotalGiB } else { [math]::Round($cs.TotalPhysicalMemory / 1GB, 2) }
 $ramFreeGiB  = [math]::Round($os.FreePhysicalMemory / 1MB, 2)
 
@@ -302,6 +302,8 @@ try {
     $hagsVal = (Get-ItemProperty "HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers" -Name HwSchMode -ErrorAction SilentlyContinue).HwSchMode
     if ($hagsVal -eq 2) {
         Register-AuditResult -Category "GPU/Video" -Item "HAGS (GPU Scheduling)" -Status "OK" -ActualValue "Habilitado (HwSchMode = 2)" -ExpectedValue "Habilitado (2)" -Impact "Planificacion de VRAM delegada a la GPU; menor uso de CPU" -Source "Microsoft Learn: WDDM 2.7+ HAGS"
+    } elseif ($hw -and -not $hw.GPU.HasDedicatedGpu -and $hw.GPU.HasIntegratedGpu) {
+        Register-AuditResult -Category "GPU/Video" -Item "HAGS (GPU Scheduling)" -Status "OK" -ActualValue "Omitido en iGPU/UMA ($hagsVal)" -ExpectedValue "Desactivado en UMA" -Impact "Previene regresiones WDDM y pantallazos negros en memoria compartida UMA" -Source "Microsoft Learn: WDDM 2.7+ HAGS / Regla 14"
     } else {
         Register-AuditResult -Category "GPU/Video" -Item "HAGS (GPU Scheduling)" -Status "WARN" -ActualValue "Inactivo o estandar ($hagsVal)" -ExpectedValue "Habilitado (2)" -Impact "La CPU gestiona colas de comandos graficos en ring 0" -Source "Microsoft Learn: WDDM 2.7+ HAGS" -RemediationCmd "Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers' -Name 'HwSchMode' -Value 2 -Type DWord"
     }

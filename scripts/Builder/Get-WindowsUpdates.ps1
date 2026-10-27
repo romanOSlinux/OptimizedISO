@@ -50,7 +50,7 @@
 [CmdletBinding(SupportsShouldProcess = $true)]
 param(
     [Parameter(Mandatory = $false)]
-    [ValidateSet("11_25H2", "11_24H2", "11_23H2", "11_LTSC_2024")]
+    [ValidateSet("11_26H2", "11_25H2", "11_24H2", "11_23H2", "11_LTSC_2024")]
     [string]$Version = "",
 
     [Parameter(Mandatory = $false)]
@@ -93,7 +93,11 @@ $ErrorActionPreference = 'Continue'
 try { Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force -ErrorAction Stop } catch {
     Write-Warning "[Get-WindowsUpdates] No se pudo establecer ExecutionPolicy: $($_.Exception.Message)"
 }
-[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+try {
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 -bor 12288 # TLS 1.2 + TLS 1.3
+} catch {
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+}
 
 # Auto-elevación si es requerida para manipulación de carpetas protegidas
 $isSimulated = ($PSCmdlet.MyInvocation.BoundParameters.ContainsKey('WhatIf') -or $WhatIfPreference)
@@ -561,7 +565,9 @@ if ([string]::IsNullOrWhiteSpace($Version) -and -not $Unattended) {
     Show-UnifiedBanner -Title "DESCARGADOR DE WINDOWS UPDATES" -Subtitle "Selección de Versión de Windows" -ShowSystemInfo
 
     $versionOpts = @(
-        "Windows 11 24H2 / 25H2 (Compilación 26100+)",
+        "Windows 11 26H2 (Compilación 26300+)",
+        "Windows 11 25H2 (Compilación 26200+)",
+        "Windows 11 24H2 (Compilación 26100)",
         "Windows 11 23H2 (Compilación 22631)",
         "Windows 11 IoT Enterprise LTSC 2024 (Compilación 26100)"
     )
@@ -569,9 +575,11 @@ if ([string]::IsNullOrWhiteSpace($Version) -and -not $Unattended) {
     $vChoice = Show-UnifiedMenu -Title "VERSIONES OFICIALES DISPONIBLES (WINDOWS 11)" -Options $versionOpts -DefaultChoice 1 -AllowCancel -CancelText "Cancelar y Salir"
     
     switch ($vChoice) {
-        1 { $Version = "11_24H2" }
-        2 { $Version = "11_23H2" }
-        3 { $Version = "11_LTSC_2024" }
+        1 { $Version = "11_26H2" }
+        2 { $Version = "11_25H2" }
+        3 { $Version = "11_24H2" }
+        4 { $Version = "11_23H2" }
+        5 { $Version = "11_LTSC_2024" }
         default {
             Write-Host "`n  Operacion cancelada por el usuario.`n" -ForegroundColor Yellow
             exit 0
@@ -609,6 +617,13 @@ $archTag = switch ($Architecture) {
 }
 
 $searchMatrix = switch ($Version) {
+    "11_26H2" {
+        @{
+            LCU        = "Cumulative Update Windows 11 26H2 $archTag"
+            DotNet     = "Cumulative Update .NET Framework Windows 11 26H2 $archTag"
+            SafeOS     = "Safe OS Dynamic Update Windows 11 26H2 $archTag"
+        }
+    }
     "11_25H2" {
         @{
             LCU        = "Cumulative Update Windows 11 25H2 $archTag"

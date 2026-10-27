@@ -6,8 +6,13 @@
 [CmdletBinding()]
 param(
     [Parameter(Position = 0, Mandatory = $false)]
-    [string]$UpdatesPath = "C:\OptimizedISO\Updates"
+    [string]$UpdatesPath = ""
 )
+
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..\..\..")).Path
+if ([string]::IsNullOrWhiteSpace($UpdatesPath)) {
+    $UpdatesPath = Join-Path $repoRoot "Updates"
+}
 
 Write-Host ""
 Write-Host "=== VALIDACION DE ARBOL DE WINDOWS UPDATES (DISM SERVICING) ===" -ForegroundColor Cyan
@@ -15,7 +20,7 @@ Write-Host "Ruta evaluada: $UpdatesPath`n" -ForegroundColor DarkGray
 
 if (-not (Test-Path $UpdatesPath)) {
     Write-Host "[INFO] El directorio '$UpdatesPath' no existe actualmente." -ForegroundColor Yellow
-    Write-Host "       Para descargar paquetes oficiales, ejecute: scripts\Get-WindowsUpdates.ps1" -ForegroundColor Gray
+    Write-Host "       Para descargar paquetes oficiales, ejecute: scripts\Builder\Get-WindowsUpdates.ps1" -ForegroundColor Gray
     exit 0
 }
 
@@ -28,7 +33,6 @@ if ($updateFiles.Count -eq 0) {
 
 Write-Host "Paquetes detectados: $($updateFiles.Count)`n" -ForegroundColor White
 
-$allValid = $true
 $classifiedPackages = [System.Collections.Generic.List[PSCustomObject]]::new()
 
 foreach ($file in $updateFiles) {
@@ -47,7 +51,7 @@ foreach ($file in $updateFiles) {
     } elseif ($name -match 'KB5043080') {
         $order = 20
         $category = "2. Checkpoint Base (KB5043080)"
-    } elseif ($name -match 'Windows1[01]\.\d+-KB|CumulativeUpdate.*x64' -and $name -notmatch 'NetFx|\.NET') {
+    } elseif ($name -match 'Windows11\.\d+-KB|CumulativeUpdate.*x64' -and $name -notmatch 'NetFx|\.NET') {
         $order = 30
         $category = "3. Latest Cumulative Update (LCU)"
     } elseif ($name -match 'NetFx|\.NET|NDP') {

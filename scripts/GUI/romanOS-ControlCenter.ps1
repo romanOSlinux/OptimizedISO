@@ -330,7 +330,7 @@ function Resolve-ToolScript {
         if (-not (Test-Path $cacheDir)) { New-Item -ItemType Directory -Path $cacheDir -Force | Out-Null }
         $localCacheTarget = Join-Path $cacheDir $ScriptName
         Write-CCLog "Intentando resolucion remota on-demand de: $ScriptName..."
-        [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.SecurityProtocolType]::Tls12 -bor [System.Net.SecurityProtocolType]::Tls13
+        try { [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.SecurityProtocolType]::Tls12 -bor [System.Net.SecurityProtocolType]::Tls13 } catch { [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.SecurityProtocolType]::Tls12 }
         Invoke-WebRequest -Uri $remoteUrl -OutFile $localCacheTarget -UseBasicParsing -TimeoutSec 10 -ErrorAction Stop
         if ((Test-Path $localCacheTarget) -and (Get-Item $localCacheTarget).Length -gt 0) {
             Write-CCLog "[OK] Modulo descargado exitosamente en cache efimera: $localCacheTarget"
@@ -484,12 +484,12 @@ $xamlString = @"
                             ToolTip="Restaura inmediatamente el snapshot de seguridad previo al estado inicial (directivas, servicios y puntos de restauración)."/>
                     <Border Background="{DynamicResource WindowBgBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="4" Padding="6,3" Margin="0,0,10,0">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Text="ðŸŽ¨ " FontSize="11" VerticalAlignment="Center"/>
+                            <TextBlock Text="🎨 " FontSize="11" VerticalAlignment="Center"/>
                             <TextBlock Text="Tema: " Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" VerticalAlignment="Center" Margin="0,0,4,0"/>
                             <ComboBox x:Name="cmbThemeSelector" Width="180" Height="22" Background="{DynamicResource CardBgBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource CardBorderBrush}" FontSize="11" VerticalAlignment="Center">
-                                <ComboBoxItem Content="Cyber-Stealth (OpciÃ³n 1)" Tag="CyberStealth" IsSelected="True"/>
-                                <ComboBoxItem Content="Imperial Crimson (OpciÃ³n 2)" Tag="ImperialCrimson"/>
-                                <ComboBoxItem Content="OLED Midnight (OpciÃ³n 3)" Tag="OLEDMidnight"/>
+                                <ComboBoxItem Content="Cyber-Stealth (Opción 1)" Tag="CyberStealth" IsSelected="True"/>
+                                <ComboBoxItem Content="Imperial Crimson (Opción 2)" Tag="ImperialCrimson"/>
+                                <ComboBoxItem Content="OLED Midnight (Opción 3)" Tag="OLEDMidnight"/>
                                 <ComboBoxItem Content="Classic Charcoal (Original)" Tag="ClassicCharcoal"/>
                             </ComboBox>
                         </StackPanel>
@@ -735,7 +735,7 @@ $xamlString = @"
                         <Border Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="4" Padding="14" Margin="0,0,0,12">
                             <StackPanel>
                                 <TextBlock Text="Gobernanza Integral de Inicio &amp; Servicios a Demanda (Liberar ~1.4 GB RAM)" Foreground="#00E5FF" FontWeight="Bold" FontSize="14" Margin="0,0,0,6"/>
-                                <TextBlock Text="Audita y conmuta a demanda servicios nativos en automatico (sin clientes inmediatos), suprime el spike de CBS/TiWorker en el logon, erradica Edge WebView2 en busqueda local y desactiva el autostart de terceros (AMD, Steam, ExitLag) con reversion total en 1-clic." Foreground="#A0A0A0" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                                <TextBlock Text="Audita y conmuta a demanda servicios nativos en automatico (sin clientes inmediatos), suprime el spike de CBS/TiWorker en el logon, erradica Edge WebView2 en busqueda local y desactiva el autostart de terceros (AMD, Steam, Discord, Epic) con reversion total en 1-clic." Foreground="#A0A0A0" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10"/>
                                 <WrapPanel>
                                     <Button x:Name="btnAuditStartupGUI" Content="Auditar Ecosistema de Inicio &amp; RAM" Width="260" Margin="0,0,10,10" ToolTip="Analiza en vivo el consumo de memoria de servicios en automatico sin clientes, tareas de autostart de terceros y spikes de mantenimiento pendientes."/>
                                     <Button x:Name="btnOptimizeStartupGUI" Content="🚀 Optimizar Inicio &amp; Servicios (Liberar RAM)" Width="310" Margin="0,0,10,10" Background="#1B4D3E" BorderBrush="#00E676" FontWeight="SemiBold" ToolTip="Crea un Snapshot preventivo, pasa servicios nativos seguros a Manual (Demand-Start), erradica el spike de TiWorker y detiene el autostart de apps pesadas sin desinstalarlas."/>
@@ -1272,7 +1272,7 @@ try {
                 if (Get-Command 'Update-DesktopHelpersGUIState' -ErrorAction SilentlyContinue) {
                     Update-DesktopHelpersGUIState
                 }
-                Write-CCLog "Tema visual cambiado dinÃ¡micamente a: $selectedTheme"
+                Write-CCLog "Tema visual cambiado dinámicamente a: $selectedTheme"
             }
         })
     }
@@ -1579,7 +1579,13 @@ function Ensure-PreOptimizationSnapshot {
         $procInfo.CreateNoWindow = $true
         $proc = [System.Diagnostics.Process]::Start($procInfo)
         if ($proc) {
-            $proc.WaitForExit(35000) | Out-Null
+            $swSnap = [System.Diagnostics.Stopwatch]::StartNew()
+            while (-not $proc.HasExited -and $swSnap.ElapsedMilliseconds -lt 35000) {
+                if ($window -and $window.Dispatcher) {
+                    $window.Dispatcher.Invoke([Action]{}, [System.Windows.Threading.DispatcherPriority]::Background)
+                }
+                Start-Sleep -Milliseconds 100
+            }
         }
         $script:hasCreatedSessionSnapshot = $true
         Write-CCLog "[Seguridad] Snapshot preventivo creado exitosamente (Reversibilidad en 1 Clic asegurada)."
@@ -2816,6 +2822,27 @@ $window.FindName('btnInstallRuntimesGUI').Add_Click({
 # -----------------------------------------------------------------------------
 # Unattend Builder Mode Handlers (PLAN-0124)
 # -----------------------------------------------------------------------------
+function Update-Status {
+    param(
+        [string]$Message,
+        [string]$Level = "INFO"
+    )
+    $lblStatus = $window.FindName('lblStatus')
+    $indicator = $window.FindName('statusIndicator')
+    if ($lblStatus) {
+        $lblStatus.Text = "Estado: $Message"
+    }
+    if ($indicator) {
+        $colorHex = switch ($Level) {
+            "SUCCESS" { "#00E676" }
+            "ERROR"   { "#FF5252" }
+            "WARN"    { "#FFB300" }
+            default   { "#00E5FF" }
+        }
+        $indicator.Fill = (New-Object System.Windows.Media.BrushConverter).ConvertFromString($colorHex)
+    }
+}
+
 function Get-UnattendFormParameters {
     $profTag = "1"
     $cbxProf = $window.FindName('cbxUnattendProfile')

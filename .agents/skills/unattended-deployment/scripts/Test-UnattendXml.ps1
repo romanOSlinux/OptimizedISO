@@ -1,24 +1,28 @@
 ﻿<#
 .SYNOPSIS
-    Validador de Esquema y Sintaxis XML para autounattend.xml (Windows 10/11 UEFI GPT)
+    Validador de Esquema y Sintaxis XML para autounattend.xml (Windows 11 UEFI GPT)
     Helper para skill unattended-deployment
 #>
 [CmdletBinding()]
 param(
     [Parameter(Position = 0, Mandatory = $false)]
-    [string]$XmlPath = "C:\OptimizedISO\sources\autounattend.xml"
+    [string]$XmlPath = ""
 )
+
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..\..\..")).Path
+if ([string]::IsNullOrWhiteSpace($XmlPath)) {
+    $XmlPath = Join-Path $repoRoot "sources\autounattend.xml"
+}
 
 Write-Host ""
 Write-Host "=== VALIDACION DE ESQUEMA AUTOUNATTEND.XML (UEFI GPT) ===" -ForegroundColor Cyan
 Write-Host "Archivo evaluado: $XmlPath`n" -ForegroundColor DarkGray
 
 if (-not (Test-Path $XmlPath)) {
-    # Buscar en subcarpetas comunes si la ruta por defecto no existe
     $candidates = @(
-        "C:\OptimizedISO\autounattend.xml",
-        "C:\OptimizedISO\sources\autounattend.xml",
-        "C:\OptimizedISO\scripts\autounattend.xml"
+        (Join-Path $repoRoot "autounattend.xml"),
+        (Join-Path $repoRoot "sources\autounattend.xml"),
+        (Join-Path $repoRoot "scripts\autounattend.xml")
     )
     foreach ($c in $candidates) {
         if (Test-Path $c) { $XmlPath = $c; break }
@@ -29,8 +33,7 @@ if (-not (Test-Path $XmlPath)) {
     Write-Host "[INFO] Archivo '$XmlPath' no encontrado en disco." -ForegroundColor Yellow
     Write-Host "       Generando validación sobre plantilla en memoria de New-OptimizedWindowsISO-v2..." -ForegroundColor Gray
     
-    # Validar la plantilla embebida dentro de New-OptimizedWindowsISO-v2.ps1
-    $v2Path = "C:\OptimizedISO\scripts\New-OptimizedWindowsISO-v2.ps1"
+    $v2Path = Join-Path $repoRoot "scripts\Builder\New-OptimizedWindowsISO-v2.ps1"
     if (Test-Path $v2Path) {
         $content = Get-Content $v2Path -Raw
         $xmlMatch = [regex]::Match($content, '(?s)<\?xml version="1\.0" encoding="utf-8"\?>.*?<\/unattend>')
@@ -98,7 +101,7 @@ if (-not $hasInvalid) {
 
 Write-Host ""
 if (-not $hasInvalid) {
-    Write-Host ">> VALIDACION EXITOSA: autounattend.xml cumple con el estándar de despliegue oficial de Windows 10/11." -ForegroundColor Green
+    Write-Host ">> VALIDACION EXITOSA: autounattend.xml cumple con el estándar de despliegue oficial de Windows 11." -ForegroundColor Green
     exit 0
 } else {
     Write-Host ">> VALIDACION CON ADVERTENCIAS: Revise las directivas antes de compilar la ISO." -ForegroundColor Yellow

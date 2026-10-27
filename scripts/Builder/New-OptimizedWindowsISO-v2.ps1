@@ -3725,7 +3725,7 @@ function Invoke-OfficialWindowsDownload {
         Invoke-WebRequest -Uri $fidoUrl -OutFile $fidoScript -UseBasicParsing -ErrorAction Stop
         Write-OK "Motor Fido.ps1 descargado."
 
-        $fidoWinNum = if ($Version -like '11_*') { '11' } else { '10' }
+        $fidoWinNum = if ($Version -like '11_*') { 'Windows 11' } else { 'Windows 10' }
         $fidoRel    = ($Version -replace '^\d+_', '') -replace '_', ' '
 
         Write-Info "Consultando API Microsoft vía Fido (Win $fidoWinNum $fidoRel, $Language, x64)..."
@@ -4123,6 +4123,8 @@ function Expand-WindowsIso {
 
 function Invoke-RegUnloadHive {
     param(
+        [Parameter(Mandatory = $false)]
+        [Alias("HiveKey", "HivePath")]
         [string]$HiveName,
         [int]$RetryCount = 5,
         [int]$RetryDelaySeconds = 2
@@ -4130,6 +4132,11 @@ function Invoke-RegUnloadHive {
 
     for ($attempt = 1; $attempt -le $RetryCount; $attempt++) {
         try {
+            # Si la colmena ni siquiera existe en el registro, salir de inmediato sin reintentos inutiles
+            & reg.exe query $HiveName 2>&1 | Out-Null
+            if ($LASTEXITCODE -ne 0) {
+                return $false
+            }
             # Forzar recolección de basura para liberar cualquier handle de archivo retenido por .NET / COM
             [System.GC]::Collect()
             [System.GC]::WaitForPendingFinalizers()
@@ -5411,6 +5418,23 @@ if (Test-Path $startupEcoSrc) {
     }
     Write-OK "Gobernador de Inicio y Servicios a Demanda (Optimize-StartupEcosystem) inyectado en `$OEM`$."
     Add-AuditRecord -Resource "Optimize-StartupEcosystem" -Target '$OEM$' -Status "OK" -Details "Inyectado en Scripts y Modules"
+}
+
+$cpuSiliconSrc    = Join-Path $ScriptsDir "Modules\Optimize-CpuSilicon.ps1"
+$cpuSiliconCmdSrc = Join-Path $ScriptsDir "Modules\Optimize-CpuSilicon.cmd"
+if (Test-Path $cpuSiliconSrc) {
+    Copy-Item -Path $cpuSiliconSrc -Destination (Join-Path $OEMScriptsDir "Optimize-CpuSilicon.ps1") -Force
+    Copy-Item -Path $cpuSiliconSrc -Destination (Join-Path $OEMScriptsDir1 "Optimize-CpuSilicon.ps1") -Force
+    Copy-Item -Path $cpuSiliconSrc -Destination (Join-Path $destModulesDir "Optimize-CpuSilicon.ps1") -Force
+    Copy-Item -Path $cpuSiliconSrc -Destination (Join-Path $destModulesDir1 "Optimize-CpuSilicon.ps1") -Force
+    if (Test-Path $cpuSiliconCmdSrc) {
+        Copy-Item -Path $cpuSiliconCmdSrc -Destination (Join-Path $OEMScriptsDir "Optimize-CpuSilicon.cmd") -Force
+        Copy-Item -Path $cpuSiliconCmdSrc -Destination (Join-Path $OEMScriptsDir1 "Optimize-CpuSilicon.cmd") -Force
+        Copy-Item -Path $cpuSiliconCmdSrc -Destination (Join-Path $destModulesDir "Optimize-CpuSilicon.cmd") -Force
+        Copy-Item -Path $cpuSiliconCmdSrc -Destination (Join-Path $destModulesDir1 "Optimize-CpuSilicon.cmd") -Force
+    }
+    Write-OK "Optimizador de Silicio CPU (Optimize-CpuSilicon) inyectado en `$OEM`$."
+    Add-AuditRecord -Resource "Optimize-CpuSilicon" -Target '$OEM$' -Status "OK" -Details "Inyectado en Scripts y Modules"
 }
 
 $ccScriptSrc   = Join-Path $ScriptsDir "GUI\romanOS-ControlCenter.ps1"
@@ -8208,6 +8232,45 @@ if ($wimFile) {
                           Add-AuditRecord -Resource "Optimize-StartupEcosystem" -Target "WIM Idx $wimIndex" -Status "OK" -Details "Inyectado en Scripts y Modules"
                       }
 
+                      $cpuSiliconSrc    = Join-Path $ScriptsDir "Modules\Optimize-CpuSilicon.ps1"
+                      $cpuSiliconCmdSrc = Join-Path $ScriptsDir "Modules\Optimize-CpuSilicon.cmd"
+                      if (Test-Path $cpuSiliconSrc) {
+                          Copy-Item -Path $cpuSiliconSrc -Destination (Join-Path $wimScriptsDir "Optimize-CpuSilicon.ps1") -Force
+                          Copy-Item -Path $cpuSiliconSrc -Destination (Join-Path $wimModulesDest "Optimize-CpuSilicon.ps1") -Force
+                          if (Test-Path $cpuSiliconCmdSrc) {
+                              Copy-Item -Path $cpuSiliconCmdSrc -Destination (Join-Path $wimScriptsDir "Optimize-CpuSilicon.cmd") -Force
+                              Copy-Item -Path $cpuSiliconCmdSrc -Destination (Join-Path $wimModulesDest "Optimize-CpuSilicon.cmd") -Force
+                          }
+                          Write-OK "Inyectado en WIM índice ${wimIndex}: Optimize-CpuSilicon.ps1 y .cmd"
+                          Add-AuditRecord -Resource "Optimize-CpuSilicon" -Target "WIM Idx $wimIndex" -Status "OK" -Details "Inyectado en Scripts y Modules"
+                      }
+
+                      $gamingAppsSrc    = Join-Path $ScriptsDir "Modules\Optimize-GamingAndApps.ps1"
+                      $gamingAppsCmdSrc = Join-Path $ScriptsDir "Modules\Optimize-GamingAndApps.cmd"
+                      if (Test-Path $gamingAppsSrc) {
+                          Copy-Item -Path $gamingAppsSrc -Destination (Join-Path $wimScriptsDir "Optimize-GamingAndApps.ps1") -Force
+                          Copy-Item -Path $gamingAppsSrc -Destination (Join-Path $wimModulesDest "Optimize-GamingAndApps.ps1") -Force
+                          if (Test-Path $gamingAppsCmdSrc) {
+                              Copy-Item -Path $gamingAppsCmdSrc -Destination (Join-Path $wimScriptsDir "Optimize-GamingAndApps.cmd") -Force
+                              Copy-Item -Path $gamingAppsCmdSrc -Destination (Join-Path $wimModulesDest "Optimize-GamingAndApps.cmd") -Force
+                          }
+                          Write-OK "Inyectado en WIM índice ${wimIndex}: Optimize-GamingAndApps.ps1 y .cmd"
+                          Add-AuditRecord -Resource "Optimize-GamingAndApps" -Target "WIM Idx $wimIndex" -Status "OK" -Details "Inyectado en Scripts y Modules"
+                      }
+
+                      $latencyTraceSrc    = Join-Path $ScriptsDir "Modules\Trace-SystemLatency.ps1"
+                      $latencyTraceCmdSrc = Join-Path $ScriptsDir "Modules\Trace-SystemLatency.cmd"
+                      if (Test-Path $latencyTraceSrc) {
+                          Copy-Item -Path $latencyTraceSrc -Destination (Join-Path $wimScriptsDir "Trace-SystemLatency.ps1") -Force
+                          Copy-Item -Path $latencyTraceSrc -Destination (Join-Path $wimModulesDest "Trace-SystemLatency.ps1") -Force
+                          if (Test-Path $latencyTraceCmdSrc) {
+                              Copy-Item -Path $latencyTraceCmdSrc -Destination (Join-Path $wimScriptsDir "Trace-SystemLatency.cmd") -Force
+                              Copy-Item -Path $latencyTraceCmdSrc -Destination (Join-Path $wimModulesDest "Trace-SystemLatency.cmd") -Force
+                          }
+                          Write-OK "Inyectado en WIM índice ${wimIndex}: Trace-SystemLatency.ps1 y .cmd"
+                          Add-AuditRecord -Resource "Trace-SystemLatency" -Target "WIM Idx $wimIndex" -Status "OK" -Details "Inyectado en Scripts y Modules"
+                      }
+
                       $ccScriptSrc   = Join-Path $ScriptsDir "GUI\romanOS-ControlCenter.ps1"
                       $ccLauncherSrc = Join-Path $ScriptsDir "GUI\romanOS-ControlCenter-Launcher.cs"
                       $ccCmdSrc      = Join-Path (Split-Path $ScriptsDir -Parent) "Lanzar-romanOS-ControlCenter.cmd"
@@ -8599,7 +8662,8 @@ if ($wimFile -and (Test-Path $wimFile.FullName)) {
         $sampleMeta = Get-RomanOSWimMetadata -WimPath $wimFile.FullName -Index 1
         if ($sampleMeta -and $sampleMeta.Version -match '(\d+)\.(\d+)\.(\d+)') {
             $bNum = [int]$Matches[3]
-            if ($bNum -ge 26200) { $branchTag = "25H2" }
+            if ($bNum -ge 26300) { $branchTag = "26H2" }
+            elseif ($bNum -ge 26200) { $branchTag = "25H2" }
             elseif ($bNum -ge 26100) { $branchTag = "24H2" }
             elseif ($bNum -ge 22631) { $branchTag = "23H2" }
             elseif ($bNum -ge 22621) { $branchTag = "22H2" }
@@ -9039,7 +9103,7 @@ Write-Host "  ╚═════════════════════
 Write-Host ""
 
 Write-Host "  ISO original:              $SourceISO" -ForegroundColor Gray
-Write-Host "  Versión detectada:         Windows $versionTag" -ForegroundColor Gray
+Write-Host "  Versión detectada:         Windows $(if ($detectedVersion) { $detectedVersion } else { '11' })$(if ($branchTag) { " ($branchTag)" } else { '' })" -ForegroundColor Gray
 Write-Host "  Carpeta extraída:          $ISOFilesDir" -ForegroundColor Cyan
 Write-Host "  autounattend.xml:          $autounattendStatus" -ForegroundColor Gray
 Write-Host "  Usuario local:             $LocalUser" -ForegroundColor Gray

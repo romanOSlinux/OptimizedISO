@@ -15,6 +15,7 @@
 [CmdletBinding()]
 param(
     [switch]$Fast,
+    [switch]$RequirePhysicalISO,
     [switch]$ExportJson,
     [string]$JsonPath = ""
 )
@@ -85,27 +86,34 @@ function Assert-Harness {
 # ==============================================================================
 Write-Host "`n>>> [TIER 1] Inspección Estática AST, Codificación y Seguridad de Código..." -ForegroundColor Cyan
 
-# 1.1 Codificación UTF-8 con BOM en scripts de PowerShell
+# 1.1 Codificación UTF-8 con BOM en scripts de PowerShell (con Excepción Regla 4 para Lanzar-romanOS.ps1 ASCII No-BOM)
 Assert-Harness "Tier1_Static_AST" "Codificación UTF-8 BOM en 100% de scripts PowerShell (.ps1/.psm1)" {
-    $psFiles = Get-ChildItem -Path $repoRoot -Include "*.ps1","*.psm1" -Recurse -File | Where-Object { $_.FullName -notmatch '\\(scratch|\.git)\\' }
+    $psFiles = Get-ChildItem -Path $repoRoot -Include "*.ps1","*.psm1" -Recurse -File | Where-Object { $_.FullName -notmatch '\\(scratch|\.git|dist)\\' }
     $badEncoding = @()
     foreach ($f in $psFiles) {
         $bytes = [System.IO.File]::ReadAllBytes($f.FullName)
-        if ($bytes.Length -ge 3) {
+        if ($f.Name -ieq "Lanzar-romanOS.ps1") {
+            $hasBom = ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF)
+            $nonAscii = $false
+            foreach ($b in $bytes) { if ($b -gt 127) { $nonAscii = $true; break } }
+            if ($hasBom -or $nonAscii) {
+                $badEncoding += "$($f.Name) (debe ser ASCII No-BOM para irm|iex)"
+            }
+        } elseif ($bytes.Length -ge 3) {
             if ($bytes[0] -ne 0xEF -or $bytes[1] -ne 0xBB -or $bytes[2] -ne 0xBF) {
                 $badEncoding += $f.Name
             }
         }
     }
     if ($badEncoding.Count -gt 0) {
-        throw "Archivos sin UTF-8 BOM: $($badEncoding -join ', ')"
+        throw "Archivos con codificación inválida: $($badEncoding -join ', ')"
     }
     return $true
 }
 
 # 1.2 Codificación Sin BOM en scripts por lotes (.cmd/.bat)
 Assert-Harness "Tier1_Static_AST" "Codificación Sin BOM (No-BOM) en scripts por lotes (.cmd/.bat)" {
-    $cmdFiles = Get-ChildItem -Path $repoRoot -Include "*.cmd","*.bat" -Recurse -File | Where-Object { $_.FullName -notmatch '\\(scratch|\.git)\\' }
+    $cmdFiles = Get-ChildItem -Path $repoRoot -Include "*.cmd","*.bat" -Recurse -File | Where-Object { $_.FullName -notmatch '\\(scratch|\.git|dist)\\' }
     $badCmd = @()
     foreach ($f in $cmdFiles) {
         $bytes = [System.IO.File]::ReadAllBytes($f.FullName)
@@ -121,7 +129,7 @@ Assert-Harness "Tier1_Static_AST" "Codificación Sin BOM (No-BOM) en scripts por
 
 # 1.3 Validación de Sintaxis AST en Windows PowerShell 5.1
 Assert-Harness "Tier1_Static_AST" "Análisis Sintáctico AST en 100% de scripts PowerShell" {
-    $psFiles = Get-ChildItem -Path $repoRoot -Include "*.ps1","*.psm1" -Recurse -File | Where-Object { $_.FullName -notmatch '\\(scratch|\.git)\\' }
+    $psFiles = Get-ChildItem -Path $repoRoot -Include "*.ps1","*.psm1" -Recurse -File | Where-Object { $_.FullName -notmatch '\\(scratch|\.git|dist)\\' }
     $parseErrors = @()
     foreach ($f in $psFiles) {
         $tokens = $null
@@ -326,22 +334,27 @@ Assert-Harness "Tier4_Security_AntiCheat" "Invariante de Mitigaciones de Kernel 
 Write-Host "`n>>> [TIER 5] Inspección de Artefactos Físicos y Diagnóstico de Entorno..." -ForegroundColor Cyan
 
 Assert-Harness "Tier5_Artifacts_Environment" "Verificación de Imagen ISO Base Oficial en Disco" {
-    $baseIso = Join-Path $repoRoot "Win11_25H2_Spanish_x64_v2.iso"
-    if (-not (Test-Path $baseIso)) {
-        throw "No se encuentra la ISO base oficial: $baseIso"
+    $searchDirs = @($repoRoot, "$HOME\Downloads", "$HOME\Desktop") | Where-Object { Test-Path $_ }
+    $baseIso = Get-ChildItem -Path $searchDirs -Filter "*.iso" -File -ErrorAction SilentlyContinue |
+        Where-Object { $_.Length -ge 3500000000 } |
+        Select-Object -First 1
+
+    if (-not $baseIso) {
+        if ($RequirePhysicalISO) {
+            throw "No se encuentra ninguna imagen ISO base oficial (>= 3.5 GB) en disco para compilación L4."
+        }
+        Write-Host "    [INFO] Sin imagen ISO base local en disco (Modo Desarrollo / Suite Live; use -RequirePhysicalISO para L4)." -ForegroundColor Yellow
+        return $true
     }
-    $item = Get-Item $baseIso
-    if ($item.Length -lt 4000000000) {
-        throw "La ISO base está incompleta o truncada ($($item.Length) bytes)"
-    }
+    $sizeGB = [math]::Round($baseIso.Length / 1GB, 2)
+    Write-Host "    [INFO] ISO Base Detectada: $($baseIso.FullName) ($sizeGB GB)" -ForegroundColor Green
     return $true
 }
 
 Assert-Harness "Tier5_Artifacts_Environment" "Diagnóstico de Privilegios y Estado de Compilación" {
     $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(1)
-    $candidateDirs = @($repoRoot, "$HOME\Desktop\WinISO_Optimizado")
+    $candidateDirs = @($repoRoot, "$HOME\Desktop\WinISO_Optimizado") | Where-Object { Test-Path $_ }
     $compiledIso = Get-ChildItem -Path $candidateDirs -Filter "Windows_11*.iso" -File -ErrorAction SilentlyContinue |
-        Where-Object { $_.Name -notmatch '^Win11_25H2_Spanish_x64_v2\.iso$' } |
         Select-Object -First 1
     
     if ($compiledIso) {

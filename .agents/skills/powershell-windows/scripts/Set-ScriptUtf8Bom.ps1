@@ -6,6 +6,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Position = 0, Mandatory = $true)]
+    [Alias('FilePath', 'TargetPath')]
     [string]$Path
 )
 
@@ -17,14 +18,16 @@ if (-not (Test-Path $Path)) {
 $files = @()
 if ((Get-Item $Path) -is [System.IO.DirectoryInfo]) {
     $files = Get-ChildItem -Path $Path -Include "*.ps1","*.psm1","*.psd1" -Recurse -File |
-        Where-Object { $_.FullName -notmatch '\\(\.git|pruebadeblot|scratch)\\' }
+        Where-Object { $_.FullName -notmatch '\\(\.git|pruebadeblot|scratch|dist)\\' }
 } else {
     $files = @(Get-Item $Path)
 }
 
-$utf8Bom = [byte[]]@(0xEF, 0xBB, 0xBF)
-
 foreach ($f in $files) {
+    if ($f.Name -ieq "Lanzar-romanOS.ps1") {
+        Write-Host "  [!] Omitido Lanzar-romanOS.ps1 (Excepción Regla 4: ASCII puro sin BOM para irm|iex)" -ForegroundColor Cyan
+        continue
+    }
     $resolved = $f.FullName
     $bytes = [System.IO.File]::ReadAllBytes($resolved)
     

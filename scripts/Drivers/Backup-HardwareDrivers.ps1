@@ -12,7 +12,7 @@
 
 .PARAMETER DestinationPath
     Ruta donde se guardarán los controladores exportados.
-    Por defecto: carpeta 'Drivers' relativa a la ubicaciÃ³n de ejecuciÃ³n.
+    Por defecto: carpeta 'Drivers' relativa a la ubicación de ejecución.
 
 .PARAMETER IncludeInbox
     Si se especifica, incluye también controladores que vienen por defecto con Windows (inbox).

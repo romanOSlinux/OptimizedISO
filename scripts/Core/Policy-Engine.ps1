@@ -674,20 +674,6 @@ $global:RomanOS_Policies = @(
         UnattendDesc  = "Disable Always Auto Reboot At Scheduled Time (AlwaysAutoRebootAtScheduledTime=0)"
     },
     @{
-        Id            = "POL_WU_POWER_MANAGEMENT"
-        Module        = "Base - Windows Update"
-        Category      = "Windows Update & Rendimiento"
-        RegistryKey   = "HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU"
-        PSPath        = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU"
-        ValueName     = "AUPowerManagement"
-        Type          = "REG_DWORD"
-        ExpectedValue = 0
-        Profiles      = @(1, 2, 3)
-        Description   = "Impedir que Windows Update despierte el equipo o reactive energia para reiniciar de noche (PLAN-0115)"
-        OfficialDoc   = "https://learn.microsoft.com/en-us/windows/deployment/update/waas-wu-policies"
-        UnattendDesc  = "Disable Windows Update Power Management Wake Timers (AUPowerManagement=0)"
-    },
-    @{
         Id            = "POL_WU_RESTART_NOTIF_CONFIG"
         Module        = "Base - Windows Update"
         Category      = "Windows Update & Rendimiento"
@@ -1129,20 +1115,6 @@ $global:RomanOS_Policies = @(
     },
     # --- MÓDULO G: POLÍTICAS DE CONTROLADORES (DRIVERS & DISPOSITIVOS) ---
     @{
-        Id            = "POL_DRV_EXCLUDE_WU"
-        Module        = "Drivers - Windows Update"
-        Category      = "Controladores & Estabilidad"
-        RegistryKey   = "HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate"
-        PSPath        = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate"
-        ValueName     = "ExcludeWUDriversInQualityUpdate"
-        Type          = "REG_DWORD"
-        ExpectedValue = 1
-        Profiles      = @(1, 2, 3)
-        Description   = "Excluir drivers de las actualizaciones de calidad de Windows Update (evita sobrescribir drivers OEM/GPU)"
-        OfficialDoc   = "https://learn.microsoft.com/windows-client-management/mdm/policy-csp-update"
-        UnattendDesc  = "Exclude Drivers from Windows Quality Updates"
-    },
-    @{
         Id            = "POL_DRV_DONT_SEARCH_WU"
         Module        = "Drivers - Busqueda GPO"
         Category      = "Controladores & Estabilidad"
@@ -1183,20 +1155,6 @@ $global:RomanOS_Policies = @(
         Description   = "Deshabilitar instalacion de drivers genericos que instalan bloatware OEM"
         OfficialDoc   = "https://learn.microsoft.com/windows-client-management/mdm/policy-csp-deviceinstallation"
         UnattendDesc  = "Disable Generic Driver Fallback and OEM Bloatware Drivers"
-    },
-    @{
-        Id            = "POL_DRV_PREVENT_DEVICE_METADATA"
-        Module        = "Drivers - Metadatos"
-        Category      = "Controladores & Estabilidad"
-        RegistryKey   = "HKLM\SOFTWARE\Policies\Microsoft\Windows\Device Metadata"
-        PSPath        = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\Device Metadata"
-        ValueName     = "PreventDeviceMetadataFromNetwork"
-        Type          = "REG_DWORD"
-        ExpectedValue = 1
-        Profiles      = @(1, 2, 3)
-        Description   = "Evitar descarga de metadatos de dispositivos desde la red (previene instalacion de apps HSA de soporte de hardware)"
-        OfficialDoc   = "https://learn.microsoft.com/windows/client-management/mdm/policy-csp-deviceinstallation"
-        UnattendDesc  = "Prevent Device Metadata Retrieval From Network"
     },
     @{
         Id            = "DEBLOAT_DoNotShowFeedbackNotifications"
@@ -1419,7 +1377,7 @@ $global:RomanOS_Policies = @(
         PSType        = "DWord"
         ExpectedValue = 0
         IsDeprecated  = $true
-        Profiles      = @(1, 2, 3)
+        Profiles      = @()
         Description   = "[OBSOLETA - Win11] ActivityFeed (Timeline fue descontinuado y eliminado en Windows 10 21H2)"
         OfficialDoc   = "https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-experience#enableactivityfeed"
         UnattendDesc  = "Disable Deprecated Activity Feed"
@@ -1498,36 +1456,6 @@ $global:RomanOS_Policies = @(
         Description   = "Desactivar almacenamiento del historial de busqueda en este dispositivo"
         OfficialDoc   = "https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-search"
         UnattendDesc  = "Disable Device Search History"
-    },
-    @{
-        Id            = "DEBLOAT_AllowSearchToUseLocation"
-        Module        = "Modulo Debloat - Busqueda"
-        Category      = "Privacidad y Telemetria"
-        RegistryKey   = "HKLM\SOFTWARE\Policies\Microsoft\Windows\Windows Search"
-        PSPath        = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\Windows Search"
-        ValueName     = "AllowSearchToUseLocation"
-        Type          = "REG_DWORD"
-        PSType        = "DWord"
-        ExpectedValue = 0
-        Profiles      = @(1, 2, 3)
-        Description   = "Impedir que Windows Search utilice la ubicacion geografica del dispositivo"
-        OfficialDoc   = "https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-search#allowsearchtouselocation"
-        UnattendDesc  = "Prevent Windows Search from Using Location"
-    },
-    @{
-        Id            = "DEBLOAT_AllowCloudSearch"
-        Module        = "Modulo Debloat - Busqueda"
-        Category      = "Privacidad y Telemetria"
-        RegistryKey   = "HKLM\SOFTWARE\Policies\Microsoft\Windows\Windows Search"
-        PSPath        = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\Windows Search"
-        ValueName     = "AllowCloudSearch"
-        Type          = "REG_DWORD"
-        PSType        = "DWord"
-        ExpectedValue = 0
-        Profiles      = @(1, 2, 3)
-        Description   = "Desactivar integracion de busquedas en la nube a nivel de directiva de grupo"
-        OfficialDoc   = "https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-search#allowcloudsearch"
-        UnattendDesc  = "Disable Group Policy Cloud Search"
     },
     @{
         Id            = "DEBLOAT_Disabled"
@@ -3029,14 +2957,22 @@ function Export-RomanOSUnattendCommands {
 
     $policies = Get-RomanOSPolicies -Profile $Profile
     $xmlLines = [System.Collections.Generic.List[string]]::new()
+    $seenRegValues = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
     $curOrder = $StartOrder
 
     foreach ($p in $policies) {
+        # Omitir directivas obsoletas (IsDeprecated = $true)
+        if ($p.IsDeprecated) { continue }
+
         # Omitir BypassNRO ya que suele ser el comando Order 1 en la fase specialize
         if ($p.Id -eq "POL_OOBE_BYPASS_NRO") { continue }
 
         # Omitir politicas de bloqueo de OneDrive si se especifico conservarlo (-SkipOneDrive)
         if ($SkipOneDrive -and $p.Id -like "POL_ONEDRIVE_*") { continue }
+
+        # Deduplicar por clave y valor de registro para impedir colisiones en autounattend.xml
+        $dedupKey = "$($p.RegistryKey)\$($p.ValueName)"
+        if (-not $seenRegValues.Add($dedupKey)) { continue }
 
         $desc = if ($p.UnattendDesc) { $p.UnattendDesc } else { $p.Description }
         $cmdPath = "reg add `"$($p.RegistryKey)`" /v $($p.ValueName) /t $($p.Type) /d $($p.ExpectedValue) /f"
@@ -3638,7 +3574,7 @@ function Get-RomanOSDriverPolicies {
     [CmdletBinding()]
     param()
 
-    return @($global:RomanOS_Policies | Where-Object { $_.Id -like "POL_DRV_*" })
+    return @($global:RomanOS_Policies | Where-Object { $_.Id -like "POL_DRV_*" -or $_.Id -in @("POL_WU_EXCLUDE_DRIVERS", "POL_DEV_METADATA_BLOCK") })
 }
 
 function Export-RomanOSDriverCommands {
@@ -5113,15 +5049,15 @@ function Get-RomanOSDemandServices {
             IsThirdParty   = $false
         },
         [PSCustomObject]@{
-            Name           = "AsusUpdateCheck"
-            DisplayName    = "AsusUpdateCheck"
-            Category       = "Terceros"
-            DefaultWindows = "Automatic"
+            Name           = "MapsBroker"
+            DisplayName    = "Administrador de mapas descargados"
+            Category       = "Sistema"
+            DefaultWindows = "AutomaticDelayedStart"
             TargetStartup  = "Manual"
-            SCCommand      = "sc.exe config AsusUpdateCheck start= demand"
-            Reason         = "Comprobador de actualizaciones de ASUS System Control Interface. No afecta hardware ni drivers."
+            SCCommand      = "sc.exe config MapsBroker start= demand"
+            Reason         = "Sincronización en segundo plano de mapas Bing offline. Innecesario en escritorio salvo al abrir la app Mapas."
             GamingImpact   = "Nulo."
-            IsThirdParty   = $true
+            IsThirdParty   = $false
         }
     )
 }
@@ -5161,14 +5097,14 @@ function Get-RomanOSStartupThirdPartyCatalog {
             CanDisableSafe = $true
         },
         [PSCustomObject]@{
-            Id             = "STARTUP_EXITLAG"
-            Name           = "ExitLag Autostart"
-            Vendor         = "ExitLag"
-            TargetType     = "ScheduledTask"
-            TargetNames    = @("exitlag-*")
-            RunKeyNames    = @()
-            Description    = "Conexión en segundo plano de rutas ExitLag al iniciar Windows. Se inicia manualmente solo al jugar."
-            RAMSavingsMB   = 30
+            Id             = "STARTUP_EPIC_GAMES"
+            Name           = "Epic Games Launcher"
+            Vendor         = "Epic Games"
+            TargetType     = "RunKey"
+            TargetNames    = @()
+            RunKeyNames    = @("EpicGamesLauncher")
+            Description    = "Lanzador de Epic Games en segundo plano con instancias Chromium Embedded Framework (CEF)."
+            RAMSavingsMB   = 420
             CanDisableSafe = $true
         },
         [PSCustomObject]@{
@@ -5183,14 +5119,14 @@ function Get-RomanOSStartupThirdPartyCatalog {
             CanDisableSafe = $true
         },
         [PSCustomObject]@{
-            Id             = "STARTUP_PATRIOT_VIPER"
-            Name           = "Patriot Viper Headset Software"
-            Vendor         = "Patriot Memory"
-            TargetType     = "StartupFolder"
-            TargetNames    = @("Patriot Viper V380.lnk")
-            RunKeyNames    = @()
-            Description    = "Software de control de auriculares en shell:startup. Los auriculares operan con el driver de audio estándar."
-            RAMSavingsMB   = 70
+            Id             = "STARTUP_DISCORD"
+            Name           = "Discord Client Autostart"
+            Vendor         = "Discord Inc."
+            TargetType     = "RunKey"
+            TargetNames    = @()
+            RunKeyNames    = @("Discord")
+            Description    = "Cliente Electron de Discord en inicio de sesión. Se recomienda abrir bajo demanda cuando se requiera comunicación por voz."
+            RAMSavingsMB   = 380
             CanDisableSafe = $true
         },
         [PSCustomObject]@{
