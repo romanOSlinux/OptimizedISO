@@ -551,13 +551,39 @@ function Get-RomanOSStorageFootprint {
 }
 
 # ============================================================
-# MEDIDAS INICIALES DE ESPACIO
+# MEDIDAS INICIALES DE ESPACIO Y TELEMETRIA CONTEXTUAL (SO + HARDWARE)
 # ============================================================
+$hwEngineCandidates = @(
+    (Join-Path (Split-Path $PSScriptRoot -Parent) "Core\Hardware-Engine.ps1"),
+    (Join-Path $PSScriptRoot "Core\Hardware-Engine.ps1"),
+    (Join-Path $PSScriptRoot "Hardware-Engine.ps1"),
+    "$env:WINDIR\Setup\Scripts\Core\Hardware-Engine.ps1"
+)
+foreach ($hwPath in $hwEngineCandidates) {
+    if (Test-Path $hwPath) {
+        . $hwPath
+        break
+    }
+}
+$hwProfile = if (Get-Command "Get-SystemHardwareProfile" -ErrorAction SilentlyContinue) {
+    Get-SystemHardwareProfile
+} else {
+    $null
+}
+
 $sysLetter = if ($env:SystemDrive) { $env:SystemDrive.TrimEnd(':') } else { 'C' }
 $initialFreeBytes = Get-DriveFreeBytes $sysLetter
 $osInfo = Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue
 
-Show-UnifiedBanner -Title "MANTENIMIENTO Y REPARACION DE WINDOWS" -Subtitle "Optimizacion de Espacio, WinSxS, Shaders y Reparacion DISM" -ShowSystemInfo
+Show-UnifiedBanner -Title "MANTENIMIENTO Y REPARACION DE WINDOWS" -Subtitle "Optimizacion Contextual de Espacio, WinSxS, Shaders y Reparacion DISM" -ShowSystemInfo
+if ($hwProfile) {
+    Write-Info "Contexto SO      : $($hwProfile.OS.Caption) [$($hwProfile.OS.EditionID) | $($hwProfile.OS.ReleaseFamily) Build $($hwProfile.OS.FullBuild)]"
+    Write-Info "Contexto Hardware: $($hwProfile.CPU.Name) | RAM: $($hwProfile.RAM.TotalGiB) GiB | GPU: $($hwProfile.GPU.GpuSummary)"
+    Write-Info "Almacenamiento   : Boot=$($hwProfile.Disk.DiskLabel) | Volumenes=$($hwProfile.Disk.Volumes.Count) (HDD Montado=$($hwProfile.Disk.HasAnyHDD) | NVMe=$($hwProfile.Disk.HasAnyNVMe))"
+    if ($hwProfile.Platform.HasBattery) {
+        Write-Info "Estado Energetico: $(if($hwProfile.Platform.OnBattery){"En Bateria DC ($($hwProfile.Platform.BatteryChargePercent)%)"}else{"Conectado a Red AC ($($hwProfile.Platform.BatteryChargePercent)%)"})"
+    }
+}
 Write-Info "Espacio Libre Inicial ($($sysLetter):): $(Format-Bytes $initialFreeBytes)"
 Write-Info "Archivo de Registro: $logFile"
 
@@ -790,29 +816,41 @@ if ($runMod2) {
         Start-Service -Name wuauserv -ErrorAction SilentlyContinue
     }
 
-    # 2.B Limpieza de Almacen WinSxS con DISM
+    # 2.B Limpieza de Almacen WinSxS con DISM (con Guardia de Bateria DC y RebootPending CBS_E_PENDING)
     if ($doWinSxS -and -not $SkipDism) {
-        Write-SubStep "Ejecutando limpieza oficial de componentes WinSxS (DISM /StartComponentCleanup)..."
-        try {
-            $dismArgs = @("/Online", "/Cleanup-Image", "/StartComponentCleanup")
-            if ($ResetBase) {
-                Write-Warn "Flag /ResetBase activo: Se consolidaran las actualizaciones eliminando respaldos antiguos."
-                $dismArgs += "/ResetBase"
+        $skipWinSxSByBattery = ($hwProfile -and $hwProfile.Platform.IsBatteryLow)
+        if ($skipWinSxSByBattery) {
+            Write-Warn "[Guardia Energetica] Portatil en bateria critica ($($hwProfile.Platform.BatteryChargePercent)%). Se omite DISM StartComponentCleanup para evitar apagado a mitad de servicing."
+        } else {
+            Write-SubStep "Ejecutando limpieza oficial de componentes WinSxS (DISM /StartComponentCleanup)..."
+            try {
+                $cbsRebootPending = Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending'
+                $dismArgs = @("/Online", "/Cleanup-Image", "/StartComponentCleanup")
+                if ($ResetBase) {
+                    if ($cbsRebootPending) {
+                        Write-Warn "[Guardia Servicing] Se detecto RebootPending en CBS. Se omite /ResetBase para prevenir error 0x800f0806 (CBS_E_PENDING) ejecutando limpieza estandar segura."
+                    } elseif ($hwProfile -and $hwProfile.Platform.OnBattery) {
+                        Write-Warn "[Guardia Energetica] Portatil operando en bateria DC ($($hwProfile.Platform.BatteryChargePercent)%). Se ejecuta StartComponentCleanup sin /ResetBase para proteger autonomia."
+                    } else {
+                        Write-Warn "Flag /ResetBase activo: Se consolidaran las actualizaciones eliminando respaldos antiguos."
+                        $dismArgs += "/ResetBase"
+                    }
+                }
+                $proc = Start-Process -FilePath "DISM.exe" -ArgumentList $dismArgs -Wait -PassThru -NoNewWindow
+                if ($proc.ExitCode -eq 0) {
+                    Write-OK "Limpieza de almacen WinSxS completada con exito."
+                } else {
+                    $dismLogPath = "$env:WINDIR\Logs\DISM\dism.log"
+                    Write-ForensicProcessFailure -TaskDescription "DISM StartComponentCleanup" `
+                        -FilePath "DISM.exe" `
+                        -CommandLine ($dismArgs -join ' ') `
+                        -ExitCode $proc.ExitCode `
+                        -LogFilePath $dismLogPath `
+                        -IsWarningOnly | Out-Null
+                }
+            } catch {
+                Write-Warn "Error ejecutando DISM: $($_.Exception.Message)"
             }
-            $proc = Start-Process -FilePath "DISM.exe" -ArgumentList $dismArgs -Wait -PassThru -NoNewWindow
-            if ($proc.ExitCode -eq 0) {
-                Write-OK "Limpieza de almacen WinSxS completada con exito."
-            } else {
-                $dismLogPath = "$env:WINDIR\Logs\DISM\dism.log"
-                Write-ForensicProcessFailure -TaskDescription "DISM StartComponentCleanup" `
-                    -FilePath "DISM.exe" `
-                    -CommandLine ($dismArgs -join ' ') `
-                    -ExitCode $proc.ExitCode `
-                    -LogFilePath $dismLogPath `
-                    -IsWarningOnly | Out-Null
-            }
-        } catch {
-            Write-Warn "Error ejecutando DISM: $($_.Exception.Message)"
         }
     } elseif ($SkipDism) {
         Write-Info "DISM omitido por parametro -SkipDism."
@@ -943,9 +981,10 @@ if ($runMod3) {
 if ($runMod4) {
     Write-Section "4" "Caches de Rendimiento: Navegadores, Temporales y Certificados"
     
-    # 4.A Shaders de GPU (DirectX, NVIDIA, AMD, Intel)
+    # 4.A Shaders de GPU (DirectX, Vulkan, OpenGL — NVIDIA, AMD, Intel)
     if ($doShaders) {
-        Write-SubStep "Purgando caches de shaders de GPU (resuelve micro-stuttering en juegos)..."
+        $gpuCtx = if ($hwProfile -and $hwProfile.GPU) { $hwProfile.GPU.GpuSummary } else { "Multi-Vendor" }
+        Write-SubStep "Purgando caches de shaders de GPU [$gpuCtx] (D3DSCache, DXCache, GLCache, VkCache)..."
         $userProfiles = Get-CimInstance Win32_UserProfile -ErrorAction SilentlyContinue | Where-Object { -not $_.Special -and $_.LocalPath }
         if (-not $userProfiles -or @($userProfiles).Count -eq 0) {
             $userProfiles = @([PSCustomObject]@{ LocalPath = $env:USERPROFILE })
@@ -956,10 +995,13 @@ if ($runMod4) {
                 (Join-Path $prof.LocalPath "AppData\Local\D3DSCache"),
                 (Join-Path $prof.LocalPath "AppData\Local\NVIDIA\DXCache"),
                 (Join-Path $prof.LocalPath "AppData\Local\NVIDIA\GLCache"),
+                (Join-Path $prof.LocalPath "AppData\Local\NVIDIA\OptixCache"),
                 (Join-Path $prof.LocalPath "AppData\Local\NVIDIA Corporation\NV_Cache"),
                 (Join-Path $prof.LocalPath "AppData\LocalLow\NVIDIA\PerDriverVersion\DXCache"),
                 (Join-Path $prof.LocalPath "AppData\Local\AMD\DxCache"),
                 (Join-Path $prof.LocalPath "AppData\Local\AMD\GLCache"),
+                (Join-Path $prof.LocalPath "AppData\Local\AMD\VkCache"),
+                (Join-Path $prof.LocalPath "AppData\Local\AMD\OglCache"),
                 (Join-Path $prof.LocalPath "AppData\Local\Intel\ShaderCache"),
                 (Join-Path $prof.LocalPath "AppData\Local\Intel\DXCache"),
                 (Join-Path $prof.LocalPath "AppData\Local\Intel\IGC")
@@ -973,50 +1015,57 @@ if ($runMod4) {
         }
     }
 
-    # 4.B Caches Seguras de Navegadores Web (Preservando Sesiones, Cookies y Passwords)
+    # 4.B Caches Seguras de Navegadores Web Multi-Perfil (Preservando Sesiones, Cookies y Passwords)
     if ($doBrowsers -and -not $SkipBrowsers) {
-        Write-SubStep "Limpiando caches volatiles de navegadores (Edge, Chrome, Brave, Firefox)..."
+        Write-SubStep "Limpiando caches volatiles multi-perfil de navegadores (Edge, Chrome, Brave, Firefox)..."
         $userProfiles = Get-CimInstance Win32_UserProfile -ErrorAction SilentlyContinue | Where-Object { -not $_.Special -and $_.LocalPath }
         if (-not $userProfiles -or @($userProfiles).Count -eq 0) {
             $userProfiles = @([PSCustomObject]@{ LocalPath = $env:USERPROFILE })
         }
         foreach ($prof in $userProfiles) {
-            $browserCachePaths = @(
-                # Microsoft Edge (Chromium)
-                (Join-Path $prof.LocalPath "AppData\Local\Microsoft\Edge\User Data\Default\Cache"),
-                (Join-Path $prof.LocalPath "AppData\Local\Microsoft\Edge\User Data\Default\Code Cache"),
-                (Join-Path $prof.LocalPath "AppData\Local\Microsoft\Edge\User Data\Default\GPUCache"),
-                (Join-Path $prof.LocalPath "AppData\Local\Microsoft\Edge\User Data\Crashpad\reports"),
-                # Google Chrome
-                (Join-Path $prof.LocalPath "AppData\Local\Google\Chrome\User Data\Default\Cache"),
-                (Join-Path $prof.LocalPath "AppData\Local\Google\Chrome\User Data\Default\Code Cache"),
-                (Join-Path $prof.LocalPath "AppData\Local\Google\Chrome\User Data\Default\GPUCache"),
-                (Join-Path $prof.LocalPath "AppData\Local\Google\Chrome\User Data\Crashpad\reports"),
-                # Brave Browser
-                (Join-Path $prof.LocalPath "AppData\Local\BraveSoftware\Brave-Browser\User Data\Default\Cache"),
-                (Join-Path $prof.LocalPath "AppData\Local\BraveSoftware\Brave-Browser\User Data\Default\Code Cache"),
-                (Join-Path $prof.LocalPath "AppData\Local\BraveSoftware\Brave-Browser\User Data\Default\GPUCache"),
-                # Mozilla Firefox (Volatile cache2)
-                (Join-Path $prof.LocalPath "AppData\Local\Mozilla\Firefox\Profiles")
+            # Navegadores Chromium (Edge, Chrome, Brave): escanear Default y Profile *
+            $chromiumRoots = @(
+                (Join-Path $prof.LocalPath "AppData\Local\Microsoft\Edge\User Data"),
+                (Join-Path $prof.LocalPath "AppData\Local\Google\Chrome\User Data"),
+                (Join-Path $prof.LocalPath "AppData\Local\BraveSoftware\Brave-Browser\User Data")
             )
-
-            foreach ($bPath in $browserCachePaths) {
-                if (Test-Path -LiteralPath $bPath) {
-                    if ($bPath -match 'Mozilla\\Firefox\\Profiles') {
-                        $ffProfiles = Get-ChildItem -LiteralPath $bPath -Directory -ErrorAction SilentlyContinue
-                        foreach ($ffP in $ffProfiles) {
-                            $c2 = Join-Path $ffP.FullName "cache2"
-                            if (Test-Path $c2) { Remove-PathSilently -Path $c2 -ContentsOnly | Out-Null }
-                            $sc = Join-Path $ffP.FullName "startupCache"
-                            if (Test-Path $sc) { Remove-PathSilently -Path $sc -ContentsOnly | Out-Null }
+            foreach ($crRoot in $chromiumRoots) {
+                if (Test-Path -LiteralPath $crRoot) {
+                    # Caches globales de motor de navegador
+                    foreach ($globalSub in @("ShaderCache", "GrShaderCache", "GraphiteDawnCache", "Crashpad\reports")) {
+                        $gPath = Join-Path $crRoot $globalSub
+                        if (Test-Path -LiteralPath $gPath) {
+                            Remove-PathSilently -Path $gPath -ContentsOnly | Out-Null
                         }
-                    } else {
-                        Remove-PathSilently -Path $bPath -ContentsOnly | Out-Null
+                    }
+                    # Perfiles de usuario dentro de User Data (Default, Profile 1, Profile 2, etc.)
+                    $crProfiles = Get-ChildItem -LiteralPath $crRoot -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -eq 'Default' -or $_.Name -match '^Profile \d+$' }
+                    foreach ($crProf in $crProfiles) {
+                        foreach ($cacheSub in @("Cache", "Code Cache", "GPUCache", "DawnCache", "Service Worker\CacheStorage", "Service Worker\ScriptCache")) {
+                            $cTarget = Join-Path $crProf.FullName $cacheSub
+                            if (Test-Path -LiteralPath $cTarget) {
+                                Remove-PathSilently -Path $cTarget -ContentsOnly | Out-Null
+                            }
+                        }
+                    }
+                }
+            }
+
+            # Mozilla Firefox (Volatile cache2 & startupCache en todos los perfiles)
+            $ffRoot = Join-Path $prof.LocalPath "AppData\Local\Mozilla\Firefox\Profiles"
+            if (Test-Path -LiteralPath $ffRoot) {
+                $ffProfiles = Get-ChildItem -LiteralPath $ffRoot -Directory -ErrorAction SilentlyContinue
+                foreach ($ffP in $ffProfiles) {
+                    foreach ($ffSub in @("cache2", "startupCache", "shader-cache")) {
+                        $ffTarget = Join-Path $ffP.FullName $ffSub
+                        if (Test-Path -LiteralPath $ffTarget) {
+                            Remove-PathSilently -Path $ffTarget -ContentsOnly | Out-Null
+                        }
                     }
                 }
             }
         }
-        Write-OK "Caches de navegadores purgadas de forma segura (Sesiones y Cookies protegidas)."
+        Write-OK "Caches multi-perfil de navegadores purgadas de forma segura (Sesiones y Cookies protegidas)."
     } elseif ($SkipBrowsers) {
         Write-Info "Limpieza de navegadores omitida por parametro -SkipBrowsers."
     }
@@ -1119,35 +1168,39 @@ if ($runMod5) {
     Write-Section "5" "Subsistema Oficial de Reparacion y Salud del Sistema"
     
     if ($doRepair) {
-        # 5.A Reparacion de Imagen DISM RestoreHealth y SFC
-        Write-SubStep "Ejecutando reparacion de imagen con DISM (/RestoreHealth)..."
-        try {
-            $dismRes = Start-Process -FilePath "DISM.exe" -ArgumentList @("/Online", "/Cleanup-Image", "/RestoreHealth") -Wait -PassThru -NoNewWindow
-            if ($dismRes.ExitCode -eq 0) {
-                Write-OK "DISM RestoreHealth finalizado exitosamente."
-            } else {
-                $dismLogPath = "$env:WINDIR\Logs\DISM\dism.log"
-                Write-ForensicProcessFailure -TaskDescription "DISM RestoreHealth" `
-                    -FilePath "DISM.exe" `
-                    -CommandLine "/Online /Cleanup-Image /RestoreHealth" `
-                    -ExitCode $dismRes.ExitCode `
-                    -LogFilePath $dismLogPath `
-                    -IsWarningOnly | Out-Null
+        if ($hwProfile -and $hwProfile.Platform.IsBatteryLow) {
+            Write-Warn "[Guardia Energetica] Portatil en bateria baja ($($hwProfile.Platform.BatteryChargePercent)%). Se omiten DISM /RestoreHealth y SFC /scannow hasta conectar a corriente AC."
+        } else {
+            # 5.A Reparacion de Imagen DISM RestoreHealth y SFC
+            Write-SubStep "Ejecutando reparacion de imagen con DISM (/RestoreHealth)..."
+            try {
+                $dismRes = Start-Process -FilePath "DISM.exe" -ArgumentList @("/Online", "/Cleanup-Image", "/RestoreHealth") -Wait -PassThru -NoNewWindow
+                if ($dismRes.ExitCode -eq 0) {
+                    Write-OK "DISM RestoreHealth finalizado exitosamente."
+                } else {
+                    $dismLogPath = "$env:WINDIR\Logs\DISM\dism.log"
+                    Write-ForensicProcessFailure -TaskDescription "DISM RestoreHealth" `
+                        -FilePath "DISM.exe" `
+                        -CommandLine "/Online /Cleanup-Image /RestoreHealth" `
+                        -ExitCode $dismRes.ExitCode `
+                        -LogFilePath $dismLogPath `
+                        -IsWarningOnly | Out-Null
+                }
+            } catch {
+                Write-ForensicException -Record $_ -Context "DISM RestoreHealth"
             }
-        } catch {
-            Write-ForensicException -Record $_ -Context "DISM RestoreHealth"
-        }
 
-        Write-SubStep "Ejecutando verificacion de archivos protegidos con SFC (/scannow)..."
-        try {
-            $sfcRes = Start-Process -FilePath "sfc.exe" -ArgumentList @("/scannow") -Wait -PassThru -NoNewWindow
-            if ($sfcRes.ExitCode -eq 0) {
-                Write-OK "SFC /scannow no encontro violaciones de integridad."
-            } else {
-                Write-OK "SFC /scannow reparo archivos corruptos o finalizo con codigo: $($sfcRes.ExitCode)."
+            Write-SubStep "Ejecutando verificacion de archivos protegidos con SFC (/scannow)..."
+            try {
+                $sfcRes = Start-Process -FilePath "sfc.exe" -ArgumentList @("/scannow") -Wait -PassThru -NoNewWindow
+                if ($sfcRes.ExitCode -eq 0) {
+                    Write-OK "SFC /scannow no encontro violaciones de integridad."
+                } else {
+                    Write-OK "SFC /scannow reparo archivos corruptos o finalizo con codigo: $($sfcRes.ExitCode)."
+                }
+            } catch {
+                Write-Warn "Error ejecutando SFC: $($_.Exception.Message)"
             }
-        } catch {
-            Write-Warn "Error ejecutando SFC: $($_.Exception.Message)"
         }
 
         # 5.B Reparacion del Repositorio WMI / CIM
@@ -1159,26 +1212,49 @@ if ($runMod5) {
             Write-Warn "Error verificando WMI: $($_.Exception.Message)"
         }
 
-        # 5.C Autoreparacion de Sistema de Archivos NTFS en Linea
-        Write-SubStep "Ejecutando escaneo y autoreparacion NTFS en linea (Repair-Volume -Scan)..."
+        # 5.C Autoreparacion de Sistema de Archivos en Linea por Volumen (NTFS vs ReFS Dev Drive)
+        Write-SubStep "Ejecutando escaneo de integridad de sistema de archivos en linea por volumen..."
         try {
-            $volScan = Repair-Volume -DriveLetter C -Scan -ErrorAction SilentlyContinue
-            Write-OK "Escaneo de volumen C: completado ($volScan)."
+            $volsToScan = if ($hwProfile -and $hwProfile.Disk.Volumes -and $hwProfile.Disk.Volumes.Count -gt 0) {
+                $hwProfile.Disk.Volumes
+            } else {
+                @([PSCustomObject]@{ DriveLetter = "$($sysLetter):"; FileSystem = "NTFS"; IsReFS = $false })
+            }
+            foreach ($vItem in $volsToScan) {
+                $vLetter = "$($vItem.DriveLetter)".TrimEnd(':')
+                if ($vItem.IsReFS -or $vItem.FileSystem -eq 'ReFS') {
+                    Write-Info "Volumen ${vLetter}: detectado como ReFS (Dev Drive). La integridad se gestiona nativamente por sumas de verificacion ReFS."
+                } else {
+                    $volScan = Repair-Volume -DriveLetter $vLetter -Scan -ErrorAction SilentlyContinue
+                    Write-OK "Escaneo NTFS en linea de volumen ${vLetter}: completado ($volScan)."
+                }
+            }
         } catch {
             Write-Warn "No se pudo completar Repair-Volume: $($_.Exception.Message)"
         }
     }
 
-    # 5.D Reinicio de Pila de Red Completa
+    # 5.D Saneamiento Inteligente de Pila de Red (Preservando IP Estatica y DNS Personalizado si hay conexion activa)
     if ($doRepair -or $Full) {
-        Write-SubStep "Restableciendo sockets Winsock y pila TCP/IP..."
-        try {
-            Start-Process -FilePath "netsh.exe" -ArgumentList @("winsock", "reset") -Wait -PassThru -NoNewWindow | Out-Null
-            Start-Process -FilePath "netsh.exe" -ArgumentList @("int", "ip", "reset") -Wait -PassThru -NoNewWindow | Out-Null
-            Start-Process -FilePath "ipconfig.exe" -ArgumentList @("/flushdns") -Wait -PassThru -NoNewWindow | Out-Null
-            Write-OK "Pila de red y cache DNS restablecidas correctamente."
-        } catch {
-            Write-Warn "Error restableciendo red: $($_.Exception.Message)"
+        $netConnected = ($hwProfile -and $hwProfile.Network -and $hwProfile.Network.HasConnectedAdapter)
+        if ($RepairOnly -or (-not $netConnected)) {
+            Write-SubStep "Restableciendo sockets Winsock, pila TCP/IP y cache DNS (Modo Reparacion Profunda)..."
+            try {
+                Start-Process -FilePath "netsh.exe" -ArgumentList @("winsock", "reset") -Wait -PassThru -NoNewWindow | Out-Null
+                Start-Process -FilePath "netsh.exe" -ArgumentList @("int", "ip", "reset") -Wait -PassThru -NoNewWindow | Out-Null
+                Start-Process -FilePath "ipconfig.exe" -ArgumentList @("/flushdns") -Wait -PassThru -NoNewWindow | Out-Null
+                Write-OK "Pila de red y cache DNS restablecidas correctamente."
+            } catch {
+                Write-Warn "Error restableciendo red: $($_.Exception.Message)"
+            }
+        } else {
+            Write-SubStep "Red activa detectada ($($hwProfile.Network.ActiveConnectionMedium) - $($hwProfile.Network.ActiveAdapterName)). Saneando cache DNS sin destruir perfiles IP/DNS..."
+            try {
+                Start-Process -FilePath "ipconfig.exe" -ArgumentList @("/flushdns") -Wait -PassThru -NoNewWindow | Out-Null
+                Write-OK "Cache de resolucion DNS vaciada preservando configuracion IP/DNS del adaptador activo."
+            } catch {
+                Write-Warn "Error al vaciar cache DNS: $($_.Exception.Message)"
+            }
         }
     }
 
@@ -1231,76 +1307,88 @@ if ($runMod5) {
 }
 
 # ============================================================
-# MODULO 6: OPTIMIZACION DE ALMACENAMIENTO, SSD TRIM Y RENDIMIENTO
+# MODULO 6: OPTIMIZACION DE ALMACENAMIENTO MULTI-VOLUMEN, SSD TRIM Y RENDIMIENTO
 # ============================================================
 if ($runMod6) {
-    Write-Section "6" "Optimizacion de Almacenamiento, SSD TRIM y Rendimiento"
+    Write-Section "6" "Optimizacion de Almacenamiento Multi-Volumen, SSD TRIM y Rendimiento"
     
-    # 6.A Recorte NAND (TRIM) en SSDs / NVMe
+    # 6.A Optimizacion Inteligente Volumen por Volumen (NVMe/SATA SSD ReTrim vs HDD Analyze)
     if ($doTrim) {
-        Write-SubStep "Detectando tipo de almacenamiento y ejecutando TRIM (Optimize-Volume)..."
-        try {
-            $volumes = Get-Volume -ErrorAction SilentlyContinue | Where-Object { $_.DriveType -eq 'Fixed' -and $_.DriveLetter }
-            if (-not $volumes) {
-                $volumes = @([PSCustomObject]@{ DriveLetter = 'C' })
-            }
-            foreach ($vol in $volumes) {
-                $dl = $vol.DriveLetter
-                try {
-                    $part = Get-Partition -DriveLetter $dl -ErrorAction SilentlyContinue
-                    $disk = if ($part) { Get-Disk -Number $part.DiskNumber -ErrorAction SilentlyContinue } else { $null }
-                    $pdisk = if ($disk) { Get-PhysicalDisk -ErrorAction SilentlyContinue | Where-Object DeviceId -eq $disk.Number } else { $null }
-
-                    $isSolidState = $false
-                    if ($pdisk -and $pdisk.MediaType -eq 'SSD') {
-                        $isSolidState = $true
-                    } elseif ($disk -and $disk.BusType -eq 'NVMe') {
-                        $isSolidState = $true
-                    } elseif ($pdisk -and $pdisk.MediaType -eq 'HDD') {
-                        $isSolidState = $false
-                    } else {
-                        # Fallback si no hay WMI Storage: asumir SSD si no es explicitamente HDD
-                        $isSolidState = $true
-                    }
-
-                    if ($isSolidState) {
-                        Optimize-Volume -DriveLetter $dl -ReTrim -Verbose -ErrorAction SilentlyContinue
-                        Write-OK "Comando TRIM ejecutado en unidad ${dl}: (Rendimiento NAND restaurado)."
-                    } else {
-                        Write-Info "Unidad ${dl}: detectada como HDD mecanico ($($disk.BusType)). Omitiendo comando TRIM."
-                    }
-                } catch {
-                    Write-Warn "No se pudo ejecutar TRIM en unidad ${dl}: $($_.Exception.Message)"
+        if ($hwProfile -and $hwProfile.Platform.IsVirtualMachine) {
+            Write-Info "Entorno de Maquina Virtual ($($hwProfile.Platform.VmType)) detectado. El hipervisor anfitrion gestiona el almacenamiento fisico; se omite ReTrim directo."
+        } else {
+            Write-SubStep "Evaluando topologia de cada volumen montado para ejecutar mantenimiento especifico de medio..."
+            try {
+                $targetVolumes = if ($hwProfile -and $hwProfile.Disk.Volumes -and $hwProfile.Disk.Volumes.Count -gt 0) {
+                    $hwProfile.Disk.Volumes
+                } else {
+                    @([PSCustomObject]@{ DriveLetter = "$($sysLetter):"; BusType = "NVMe"; MediaType = "SSD"; IsSSD = $true; IsNVMe = $true; IsHDD = $false; Model = "System Disk" })
                 }
+
+                foreach ($vol in $targetVolumes) {
+                    $dl = "$($vol.DriveLetter)".TrimEnd(':')
+                    if (-not $dl) { continue }
+                    try {
+                        if ($vol.IsSSD -or $vol.IsNVMe) {
+                            Optimize-Volume -DriveLetter $dl -ReTrim -Verbose -ErrorAction SilentlyContinue
+                            Write-OK "Unidad ${dl}: [$($vol.Model) - $($vol.BusType) SSD] -> Comando TRIM (ReTrim) ejecutado con exito."
+                        } elseif ($vol.IsHDD) {
+                            if ($hwProfile -and $hwProfile.Platform.OnBattery) {
+                                Write-Info "Unidad ${dl}: [$($vol.Model) - HDD Mecanico] -> Omitiendo analisis de fragmentacion por operar en bateria DC."
+                            } else {
+                                Optimize-Volume -DriveLetter $dl -Analyze -ErrorAction SilentlyContinue
+                                Write-OK "Unidad ${dl}: [$($vol.Model) - HDD Mecanico] -> TRIM omitido (proteccion de medio magnetico); analisis de geometria completado."
+                            }
+                        } else {
+                            Optimize-Volume -DriveLetter $dl -ReTrim -ErrorAction SilentlyContinue
+                            Write-OK "Unidad ${dl}: -> Mantenimiento de volumen completado."
+                        }
+                    } catch {
+                        Write-Warn "No se pudo optimizar unidad ${dl}: $($_.Exception.Message)"
+                    }
+                }
+            } catch {
+                Write-Warn "No se pudo ejecutar Optimize-Volume: $($_.Exception.Message)"
             }
-        } catch {
-            Write-Warn "No se pudo ejecutar Optimize-Volume: $($_.Exception.Message)"
         }
     }
 
-    # 6.B Depuracion de Copias de Sombra VSS Obsoletas
+    # 6.B Depuracion Inteligente de Copias de Sombra VSS Obsoletas (Preservando el Punto de Restauracion Mas Reciente)
     if ($doVss) {
-        Write-SubStep "Depurando instantaneas de volumen VSS antiguas..."
+        Write-SubStep "Evaluando instantaneas de volumen VSS y margen de espacio libre..."
         try {
             $sysDrive = if ($env:SystemDrive) { $env:SystemDrive } else { "C:" }
-            Start-Process -FilePath "vssadmin.exe" -ArgumentList @("delete", "shadows", "/for=$sysDrive", "/oldest", "/quiet") -Wait -PassThru -NoNewWindow | Out-Null
-            Write-OK "Sombras de volumen VSS obsoletas depuradas en $sysDrive."
+            $shadows = @(Get-CimInstance -ClassName Win32_ShadowCopy -ErrorAction SilentlyContinue)
+            $isLowSpace = ($hwProfile -and $hwProfile.Disk.IsSystemDriveLowSpace)
+
+            if ($shadows.Count -gt 2 -or ($isLowSpace -and $shadows.Count -gt 1)) {
+                Start-Process -FilePath "vssadmin.exe" -ArgumentList @("delete", "shadows", "/for=$sysDrive", "/oldest", "/quiet") -Wait -PassThru -NoNewWindow | Out-Null
+                Write-OK "Sombra de volumen VSS mas antigua depurada en $sysDrive (Se preservan $($shadows.Count - 1) puntos de restauracion recientes)."
+            } elseif ($shadows.Count -ge 1) {
+                Write-Info "Se preserva la instantanea VSS actual ($($shadows.Count) punto(s) de restauracion activo(s) y espacio libre suficiente en $sysDrive)."
+            } else {
+                Write-Info "No existen instantaneas VSS acumuladas para depurar en $sysDrive."
+            }
         } catch {
-            Write-Warn "Error depurando instantáneas VSS en $sysDrive - $($_.Exception.Message)"
+            Write-Warn "Error evaluando instantaneas VSS en $sysDrive - $($_.Exception.Message)"
         }
     }
 
-    # 6.C Precompilacion de Ensamblados .NET NGen
+    # 6.C Precompilacion de Ensamblados .NET NGen (Con Guardia de Bateria DC)
     if ($doNgen) {
-        Write-SubStep "Compilando tareas nativas de .NET Framework pendientes (ngen.exe)..."
-        try {
-            $ngenPath = Join-Path $env:WINDIR "Microsoft.NET\Framework64\v4.0.30319\ngen.exe"
-            if (Test-Path $ngenPath) {
-                Start-Process -FilePath $ngenPath -ArgumentList @("executeQueuedItems") -Wait -PassThru -NoNewWindow | Out-Null
-                Write-OK "Tareas NGen .NET precompiladas."
+        if ($hwProfile -and $hwProfile.Platform.OnBattery) {
+            Write-Info "Portatil operando en bateria DC ($($hwProfile.Platform.BatteryChargePercent)%). Se difiere la compilacion nativa .NET NGen hasta conectar a corriente AC."
+        } else {
+            Write-SubStep "Compilando tareas nativas de .NET Framework pendientes (ngen.exe)..."
+            try {
+                $ngenPath = Join-Path $env:WINDIR "Microsoft.NET\Framework64\v4.0.30319\ngen.exe"
+                if (Test-Path $ngenPath) {
+                    Start-Process -FilePath $ngenPath -ArgumentList @("executeQueuedItems") -Wait -PassThru -NoNewWindow | Out-Null
+                    Write-OK "Tareas NGen .NET precompiladas."
+                }
+            } catch {
+                Write-Warn "Error ejecutando precompilacion NGen: $($_.Exception.Message)"
             }
-        } catch {
-            Write-Warn "Error ejecutando precompilación NGen: $($_.Exception.Message)"
         }
     }
 }

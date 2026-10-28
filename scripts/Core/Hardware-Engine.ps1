@@ -1,20 +1,22 @@
 ﻿<#
 .SYNOPSIS
-    Hardware-Engine.ps1 - Motor de IntrospecciÃ³n y DetecciÃ³n Robusta de Hardware
-    Estandar de clasificacion y diagnostico para romanOS / OptimizedISO.
+    Hardware-Engine.ps1 - Motor de Introspección y Detección Contextual de Hardware y SO
+    Estándar de clasificación y diagnóstico para romanOS / OptimizedISO.
 
 .DESCRIPTION
-    Proporciona introspeccion determinista y desacoplada del hardware del sistema
-    basada en estandares oficiales de la industria:
+    Proporciona introspección determinista y desacoplada del hardware y sistema operativo
+    basada en estándares oficiales de la industria:
+      - Microsoft Learn Windows 11 Build & Edition Matrix (21H2/22H2/23H2/24H2/25H2/26H2; Home/Pro/Workstation/Enterprise)
       - PCI-SIG Vendor IDs (NVIDIA 10DE, AMD 1002/1022, Intel 8086, VirtIO 1AF4, VMware 15AD)
-      - DMTF SMBIOS System Enclosure Specification (ChassisTypes)
-      - Microsoft Storage WMI/CIM Namespace (MSFT_PhysicalDisk, Get-Disk IsBoot)
+      - DMTF SMBIOS System Enclosure Specification (ChassisTypes) y Win32_Battery (AC/DC state)
+      - Microsoft Storage WMI/CIM Namespace (MSFT_PhysicalDisk, MSFT_Partition, Multi-Volume NVMe/SSD/HDD/ReFS)
       - DMTF SMBIOS Physical Memory (Win32_PhysicalMemory Canales/Frecuencia)
-      - Topologia WMI/CIM de CPU (P/E cores hÃ­bridos, AMD 3D V-Cache multi-CCD, timers)
+      - Topología WMI/CIM de CPU (P/E cores híbridos, AMD 3D V-Cache multi-CCD, timers)
       - WDDM 2.7+ / HAGS y Message Signaled Interrupts (MSI/MSI-X) para GPUs PCIe
+      - NDIS Physical Medium (MSFT_NetAdapter Ethernet 802.3 vs Native 802.11 Wi-Fi) y Periféricos PnP activos
 
     100% compatible con Windows PowerShell 5.1 (powershell.exe) y PowerShell 7+ (pwsh).
-    Codificacion estricta UTF-8 con BOM.
+    Codificación estricta UTF-8 con BOM.
 
 .EXAMPLE
     . "$PSScriptRoot\Core\Hardware-Engine.ps1"
@@ -204,6 +206,56 @@ function Get-SystemHardwareProfile {
     $isDesktop = (-not $isLaptop -and -not $isServerByChassis)
     $isServer  = ($isServerByChassis -or $pcType -in @(4, 5, 7))
 
+    # Estado energetico en tiempo real (Win32_Battery - Microsoft Learn)
+    # BatteryStatus: 1 = Discharging, 4 = Low, 5 = Critical (En bateria DC); 2,3,6,7,8,9 = Conectado a AC
+    $firstBattery   = if ($battery) { @($battery)[0] } else { $null }
+    $batStatusCode  = if ($firstBattery -and $null -ne $firstBattery.BatteryStatus) { [int]$firstBattery.BatteryStatus } else { 0 }
+    $batChargePct   = if ($firstBattery -and $null -ne $firstBattery.EstimatedChargeRemaining) { [int]$firstBattery.EstimatedChargeRemaining } else { 100 }
+    $onBattery      = ($isLaptop -and $hasBattery -and ($batStatusCode -in @(1, 4, 5)))
+    $isPluggedIn    = (-not $onBattery)
+    $isBatteryLow   = ($onBattery -and $batChargePct -lt 30)
+
+    # Identidad y Capacidades del Sistema Operativo (Windows 11 Full-Spectrum)
+    $osCaption   = 'Microsoft Windows 11'
+    $osEditionId = 'Professional'
+    $osDispVer   = '24H2'
+    $osBuildNum  = 26100
+    $osUbrNum    = 0
+    try {
+        $cvReg = Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -ErrorAction SilentlyContinue
+        if ($cvReg) {
+            if ($cvReg.ProductName)    { $osCaption   = "$($cvReg.ProductName)".Trim() }
+            if ($cvReg.EditionID)      { $osEditionId = "$($cvReg.EditionID)".Trim() }
+            if ($cvReg.DisplayVersion) { $osDispVer   = "$($cvReg.DisplayVersion)".Trim() }
+            if ($cvReg.CurrentBuild)   { $osBuildNum  = [int]$cvReg.CurrentBuild }
+            if ($null -ne $cvReg.UBR)  { $osUbrNum    = [int]$cvReg.UBR }
+        }
+    } catch {
+        Write-Warning "[Hardware-Engine] No se pudo leer CurrentVersion del registro: $($_.Exception.Message)"
+    }
+
+    $osReleaseFamily = if     ($osBuildNum -ge 26300) { '26H2' }
+                       elseif ($osBuildNum -ge 26200) { '25H2' }
+                       elseif ($osBuildNum -ge 26100) { '24H2' }
+                       elseif ($osBuildNum -ge 22631) { '23H2' }
+                       elseif ($osBuildNum -ge 22621) { '22H2' }
+                       elseif ($osBuildNum -ge 22000) { '21H2' }
+                       else   { $osDispVer }
+
+    $isHomeEd           = ($osEditionId -match '^Core')
+    $isProEd            = ($osEditionId -match '^Professional$' -or $osEditionId -match '^ProfessionalN$')
+    $isWorkstationEd    = ($osEditionId -match 'Workstation')
+    $isEnterpriseOrEd   = ($osEditionId -match 'Enterprise|Education|IoT|Server')
+    $is22H2Plus         = ($osBuildNum -ge 22621)
+    $is23H2Plus         = ($osBuildNum -ge 22631)
+    $is24H2Plus         = ($osBuildNum -ge 26100)
+    $is25H2Plus         = ($osBuildNum -ge 26200)
+    $is26H2Plus         = ($osBuildNum -ge 26300)
+    $supportsGpoEngine  = (-not $isHomeEd)
+    $supportsTelZero    = $isEnterpriseOrEd
+    $minTelemetryLevel  = if ($isEnterpriseOrEd) { 0 } else { 1 }
+    $supportsUltPerf    = ($isWorkstationEd -or $isEnterpriseOrEd)
+
     # Modern Standby (S0ix Low Power Idle)
     $hasModernStandby = $false
     if ($isLaptop) {
@@ -356,7 +408,7 @@ function Get-SystemHardwareProfile {
     }
 
     # =========================================================================
-    # 4. ALMACENAMIENTO Y DIRECTSTORAGE (Get-Disk + Get-PhysicalDisk)
+    # 4. ALMACENAMIENTO MULTI-VOLUMEN Y DIRECTSTORAGE (CIM MSFT_PhysicalDisk + MSFT_Partition + Win32_LogicalDisk)
     # =========================================================================
     $isHDD               = $false
     $isNVMe              = $false
@@ -369,23 +421,57 @@ function Get-SystemHardwareProfile {
     $diskLabel           = 'Desconocido'
     $isBypassIOSupported = $false
     $directStorageStatus = 'No evaluado'
+    $physicalDiskList    = [System.Collections.Generic.List[PSCustomObject]]::new()
+    $volumeList          = [System.Collections.Generic.List[PSCustomObject]]::new()
+    $hasAnyHdd           = $false
+    $hasPhysicalHdd      = $false
+    $hasAnySsd           = $false
+    $hasAnyNvme          = $false
+    $hasAnyRefs          = $false
+    $sysFreeGB           = 0.0
+    $sysFreePct          = 100.0
+    $sysDriveLetter      = if ($env:SystemDrive) { $env:SystemDrive.TrimEnd(':') } else { 'C' }
+
+    # Tablas canonicas MSFT_PhysicalDisk (Microsoft Learn Storage WMI Provider)
+    $busTypeMap = @{
+        1 = 'SCSI'; 2 = 'ATAPI'; 3 = 'ATA'; 7 = 'USB'; 8 = 'RAID';
+        10 = 'SAS'; 11 = 'SATA'; 14 = 'Virtual'; 15 = 'FileBackedVirtual';
+        16 = 'StorageSpaces'; 17 = 'NVMe'
+    }
+    $mediaTypeMap = @{
+        0 = 'Unspecified'; 3 = 'HDD'; 4 = 'SSD'; 5 = 'SCM'
+    }
 
     try {
-        $bootDisk = Get-Disk -ErrorAction Stop | Where-Object IsBoot -eq $true | Select-Object -First 1
+        $cimDisks     = @(Get-CimInstance -Namespace 'root/Microsoft/Windows/Storage' -ClassName 'MSFT_Disk' -ErrorAction Stop)
+        $cimPhysDisks = @(Get-CimInstance -Namespace 'root/Microsoft/Windows/Storage' -ClassName 'MSFT_PhysicalDisk' -ErrorAction Stop)
+        $cimParts     = @(Get-CimInstance -Namespace 'root/Microsoft/Windows/Storage' -ClassName 'MSFT_Partition' -ErrorAction SilentlyContinue | Where-Object { $_.DriveLetter })
+        $logicalDisks = @(Get-CimInstance -ClassName 'Win32_LogicalDisk' -Filter 'DriveType=3' -ErrorAction SilentlyContinue)
+
+        $bootDisk = $cimDisks | Where-Object { $_.IsBoot -eq $true } | Select-Object -First 1
+        if (-not $bootDisk -and $cimDisks.Count -gt 0) {
+            $bootDisk = $cimDisks | Sort-Object Number | Select-Object -First 1
+        }
         if ($bootDisk) {
-            $bootDiskNumber = $bootDisk.Number
-            $sysDisk = Get-PhysicalDisk -ErrorAction Stop | Where-Object DeviceId -eq $bootDiskNumber | Select-Object -First 1
-            if (-not $sysDisk) {
-                $sysDisk = Get-PhysicalDisk -ErrorAction Stop | Select-Object -First 1
+            $bootDiskNumber = [int]$bootDisk.Number
+            $sysDisk = $cimPhysDisks | Where-Object { "$($_.DeviceId)" -eq "$bootDiskNumber" } | Select-Object -First 1
+            if (-not $sysDisk -and $cimPhysDisks.Count -gt 0) {
+                $sysDisk = $cimPhysDisks[0]
             }
             if ($sysDisk) {
-                $diskBusType   = "$($sysDisk.BusType)"
-                $diskMediaType = "$($sysDisk.MediaType)"
-                $bootModel     = "$($sysDisk.FriendlyName)"
+                $rawBus = $sysDisk.BusType
+                $rawMed = $sysDisk.MediaType
+                $diskBusType   = if ($rawBus -is [int] -or $rawBus -is [uint16] -or "$rawBus" -match '^\d+$') {
+                    if ($busTypeMap.ContainsKey([int]$rawBus)) { $busTypeMap[[int]$rawBus] } else { "$rawBus" }
+                } else { "$rawBus" }
+                $diskMediaType = if ($rawMed -is [int] -or $rawMed -is [uint16] -or "$rawMed" -match '^\d+$') {
+                    if ($mediaTypeMap.ContainsKey([int]$rawMed)) { $mediaTypeMap[[int]$rawMed] } else { "$rawMed" }
+                } else { "$rawMed" }
+                $bootModel     = if ($sysDisk.FriendlyName) { "$($sysDisk.FriendlyName)".Trim() } elseif ($bootDisk.FriendlyName) { "$($bootDisk.FriendlyName)".Trim() } else { 'Desconocido' }
 
                 $isHDD  = ($diskMediaType -eq 'HDD')
-                $isNVMe = ($diskBusType  -eq 'NVMe')
-                $isSATA = ($diskBusType  -eq 'SATA')
+                $isNVMe = ($diskBusType   -eq 'NVMe')
+                $isSATA = ($diskBusType   -eq 'SATA')
                 $isSSD  = ($diskMediaType -eq 'SSD' -or $isNVMe)
 
                 if     ($isNVMe)                  { $diskLabel = 'NVMe SSD' }
@@ -394,17 +480,97 @@ function Get-SystemHardwareProfile {
                 else                              { $diskLabel = "$diskBusType / $diskMediaType" }
             }
         }
+
+        # Evaluar discos fisicos globales conectados a la placa base
+        $physicalDiskList = [System.Collections.Generic.List[PSCustomObject]]::new()
+        $hasPhysicalHdd   = $false
+        $mountedDiskNums  = @($cimParts | Where-Object { $_.DriveLetter } | Select-Object -ExpandProperty DiskNumber -Unique)
+        foreach ($pd in $cimPhysDisks) {
+            $pdBus = if ($busTypeMap.ContainsKey([int]$pd.BusType)) { $busTypeMap[[int]$pd.BusType] } else { "$($pd.BusType)" }
+            $pdMed = if ($mediaTypeMap.ContainsKey([int]$pd.MediaType)) { $mediaTypeMap[[int]$pd.MediaType] } else { "$($pd.MediaType)" }
+            if ($pdMed -eq 'HDD') { $hasPhysicalHdd = $true }
+            if ($pdBus -eq 'NVMe') { $hasAnyNvme = $true; $hasAnySsd = $true }
+            if ($pdMed -eq 'SSD') { $hasAnySsd = $true }
+            $pdSizeGB = if ($pd.Size -gt 0) { [math]::Round($pd.Size / 1GB, 1) } else { 0.0 }
+            $physicalDiskList.Add([PSCustomObject]@{
+                DeviceId                = "$($pd.DeviceId)"
+                FriendlyName            = if ($pd.FriendlyName) { "$($pd.FriendlyName)".Trim() } else { 'Disco Fisico' }
+                BusType                 = $pdBus
+                MediaType               = $pdMed
+                SizeGB                  = $pdSizeGB
+                HasMountedWindowsVolume = ($mountedDiskNums -contains [int]$pd.DeviceId)
+            })
+        }
+
+        # Mapear volumen por volumen (Regla 14: NVMe vs SATA SSD vs HDD vs ReFS)
+        foreach ($ld in $logicalDisks) {
+            $dlChar = "$($ld.DeviceID)".TrimEnd(':')
+            if (-not $dlChar) { continue }
+            $partObj = $cimParts | Where-Object { ([char]$_.DriveLetter) -eq $dlChar } | Select-Object -First 1
+            $dNum    = if ($partObj -and $null -ne $partObj.DiskNumber) { [int]$partObj.DiskNumber } else { $bootDiskNumber }
+            $pDisk   = $cimPhysDisks | Where-Object { "$($_.DeviceId)" -eq "$dNum" } | Select-Object -First 1
+
+            $vBus = if ($pDisk) {
+                if ($busTypeMap.ContainsKey([int]$pDisk.BusType)) { $busTypeMap[[int]$pDisk.BusType] } else { "$($pDisk.BusType)" }
+            } else { $diskBusType }
+            $vMed = if ($pDisk) {
+                if ($mediaTypeMap.ContainsKey([int]$pDisk.MediaType)) { $mediaTypeMap[[int]$pDisk.MediaType] } else { "$($pDisk.MediaType)" }
+            } else { $diskMediaType }
+            $vModel = if ($pDisk -and $pDisk.FriendlyName) { "$($pDisk.FriendlyName)".Trim() } else { $bootModel }
+
+            $vIsNvme = ($vBus -eq 'NVMe')
+            $vIsSata = ($vBus -eq 'SATA')
+            $vIsHdd  = ($vMed -eq 'HDD')
+            $vIsSsd  = ($vMed -eq 'SSD' -or $vIsNvme)
+            $vFs     = if ($ld.FileSystem) { "$($ld.FileSystem)".Trim() } else { 'NTFS' }
+            $vIsRefs = ($vFs -eq 'ReFS')
+
+            if ($vIsHdd)  { $hasAnyHdd  = $true }
+            if ($vIsSsd)  { $hasAnySsd  = $true }
+            if ($vIsNvme) { $hasAnyNvme = $true }
+            if ($vIsRefs) { $hasAnyRefs = $true }
+
+            $vSizeGB = if ($ld.Size -gt 0) { [math]::Round($ld.Size / 1GB, 1) } else { 0.0 }
+            $vFreeGB = if ($ld.FreeSpace -gt 0) { [math]::Round($ld.FreeSpace / 1GB, 1) } else { 0.0 }
+            $vFreePct = if ($ld.Size -gt 0) { [math]::Round(($ld.FreeSpace / $ld.Size) * 100, 1) } else { 100.0 }
+            $isSysVol = ($dlChar -eq $sysDriveLetter)
+
+            if ($isSysVol) {
+                $sysFreeGB  = $vFreeGB
+                $sysFreePct = $vFreePct
+            }
+
+            $volumeList.Add([PSCustomObject]@{
+                DriveLetter    = "${dlChar}:"
+                VolumeName     = if ($ld.VolumeName) { "$($ld.VolumeName)" } else { '' }
+                FileSystem     = $vFs
+                IsReFS         = $vIsRefs
+                DiskNumber     = $dNum
+                Model          = $vModel
+                BusType        = $vBus
+                MediaType      = $vMed
+                IsNVMe         = $vIsNvme
+                IsSATA         = $vIsSata
+                IsSSD          = $vIsSsd
+                IsHDD          = $vIsHdd
+                IsSystemVolume = $isSysVol
+                SizeGB         = $vSizeGB
+                FreeSpaceGB    = $vFreeGB
+                FreePercent    = $vFreePct
+                IsLowDiskSpace = ($vFreeGB -lt 15.0 -or $vFreePct -lt 10.0)
+            })
+        }
     } catch {
-        # Fallback analÃ­tico mediante Win32_DiskDrive
+        # Fallback analitico mediante Win32_DiskDrive
         try {
             $wmiDisk = Get-CimInstance Win32_DiskDrive -ErrorAction Stop | Sort-Object Index | Select-Object -First 1
             $bootModel = if ($wmiDisk.Model) { $wmiDisk.Model } else { 'Desconocido' }
             if ($bootModel -match 'HDD|WD[^C]|Seagate|Toshiba|Hitachi|HGST|ST[0-9]') {
-                $isHDD = $true; $diskLabel = 'HDD (heuristica)'
+                $isHDD = $true; $hasAnyHdd = $true; $diskLabel = 'HDD (heuristica)'
             } elseif ($bootModel -match 'NVMe|PCIe') {
-                $isNVMe = $true; $isSSD = $true; $diskLabel = 'NVMe SSD (heuristica)'
+                $isNVMe = $true; $isSSD = $true; $hasAnyNvme = $true; $hasAnySsd = $true; $diskLabel = 'NVMe SSD (heuristica)'
             } else {
-                $isSSD = $true; $diskLabel = 'SSD / Desconocido'
+                $isSSD = $true; $hasAnySsd = $true; $diskLabel = 'SSD / Desconocido'
             }
         } catch {
             $diskLabel = 'Desconocido'
@@ -618,68 +784,144 @@ function Get-SystemHardwareProfile {
     }
 
     # =========================================================================
-    # 5.5 DETECCION DE NPU (Neural Processing Unit) - PLAN-0048
-    # Clase PnP oficial: ComputeAccelerator (ACPI\QCOM*XDNA, ACPI\INT*NPU, etc.)
-    # Referencia: Microsoft Hardware Dev Center + OEM WHQL catalogs
-    # Soportados: AMD XDNA (Ryzen AI), Intel AI Boost (Meteor/Arrow Lake), Qualcomm Hexagon
+    # 5.5 DETECCION UNIFICADA DE PNP, NPU, RED ACTIVA Y PERIFERICOS CONECTADOS
     # =========================================================================
     $hasNpu          = $false
     $npuDeviceName   = ''
     $npuVendor       = 'None'
     $npuDevices      = [System.Collections.Generic.List[PSCustomObject]]::new()
-    $npuTopOps       = 0     # TOPS (Tera Operations per Second) si se puede detectar
+
+    $hasBluetooth        = $false
+    $btDeviceCount       = 0
+    $hasPhysicalPrinter  = $false
+    $printerNames        = [System.Collections.Generic.List[string]]::new()
+    $hasAudioEndpoints   = $false
+    $hasUsbAudio         = $false
+    $hasWebcam           = $false
+    $hasBiometrics       = $false
+    $hasGamepad          = $false
+    $hasTpm20            = $false
 
     try {
-        # Consultar clase ComputeAccelerator via PnP (compatible con Win 11 22H2+)
-        $pnpNpus = @(Get-PnpDevice -Class ComputeAccelerator -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'OK' })
+        $allPnp = @(Get-CimInstance -ClassName 'Win32_PnPEntity' -Filter 'ConfigManagerErrorCode = 0' -Property Name, PNPClass, DeviceID, Service -ErrorAction SilentlyContinue)
+        foreach ($dev in $allPnp) {
+            $pClass = if ($dev.PNPClass) { "$($dev.PNPClass)" } else { '' }
+            $pName  = if ($dev.Name)     { "$($dev.Name)" }     else { '' }
+            $pDevId = if ($dev.DeviceID) { "$($dev.DeviceID)" } else { '' }
+            $pSvc   = if ($dev.Service)  { "$($dev.Service)" }  else { '' }
 
-        if ($pnpNpus -and $pnpNpus.Count -gt 0) {
-            $hasNpu = $true
-            foreach ($npuDev in $pnpNpus) {
-                $npuName = if ($npuDev.FriendlyName) { $npuDev.FriendlyName } else { $npuDev.Name }
-                $npuHwId = if ($npuDev.HardwareID) { $npuDev.HardwareID | Select-Object -First 1 } else { '' }
-
-                # Identificar fabricante y arquitectura de NPU
+            if ($pClass -eq 'ComputeAccelerator') {
+                $hasNpu = $true
                 $npuMfr = 'Unknown'
-                if     ($npuName -match 'AMD|XDNA|Ryzen AI' -or $npuHwId -match 'AMD|XDNA') { $npuMfr = 'AMD' }
-                elseif ($npuName -match 'Intel|AI Boost|MTL|ARL'  -or $npuHwId -match '8086') { $npuMfr = 'Intel' }
-                elseif ($npuName -match 'Qualcomm|Hexagon|Snapdragon' -or $npuHwId -match 'QCOM') { $npuMfr = 'Qualcomm' }
-
+                if     ($pName -match 'AMD|XDNA|Ryzen AI' -or $pDevId -match 'AMD|XDNA') { $npuMfr = 'AMD' }
+                elseif ($pName -match 'Intel|AI Boost|MTL|ARL' -or $pDevId -match '8086') { $npuMfr = 'Intel' }
+                elseif ($pName -match 'Qualcomm|Hexagon|Snapdragon' -or $pDevId -match 'QCOM') { $npuMfr = 'Qualcomm' }
                 if ($npuVendor -eq 'None') { $npuVendor = $npuMfr }
-                if ($npuDeviceName -eq '')  { $npuDeviceName = $npuName }
+                if ($npuDeviceName -eq '') { $npuDeviceName = $pName }
+                $npuDevices.Add([PSCustomObject]@{ Name = $pName; Vendor = $npuMfr; HardwareId = $pDevId; Status = 'OK' })
+            }
+            if ($pClass -eq 'Bluetooth' -or $pSvc -match '^(BTHUSB|BTHPORT|BthEnum|BthLEEnum)$') {
+                $hasBluetooth = $true
+                $btDeviceCount++
+            }
+            if ($pClass -in @('AudioEndpoint', 'MEDIA')) {
+                $hasAudioEndpoints = $true
+                if ($pClass -eq 'MEDIA' -and $pDevId -match '^USB\\') {
+                    $hasUsbAudio = $true
+                }
+            }
+            if ($pClass -in @('Camera', 'Image') -or $pName -match 'Webcam|Integrated Camera|USB Video') {
+                $hasWebcam = $true
+            }
+            if ($pClass -eq 'Biometric' -or $pName -match 'Fingerprint|Windows Hello|Biometric') {
+                $hasBiometrics = $true
+            }
+            if ($pClass -match 'XboxComposite|XnaComposite' -or $pDevId -match 'IG_[0-9A-F]{2}|VID_045E&PID_02|VID_054C' -or $pName -match 'Xbox.*Controller|Gamepad|Wireless Controller|DualSense|DualShock') {
+                $hasGamepad = $true
+            }
+            if ($pClass -eq 'SecurityDevices' -and ($pSvc -eq 'TPM' -or $pDevId -match 'MSFT0101' -or $pName -match 'Trusted Platform Module|TPM|plataforma segura')) {
+                $hasTpm20 = $true
+            }
+        }
 
-                $npuDevices.Add([PSCustomObject]@{
-                    Name       = $npuName
-                    Vendor     = $npuMfr
-                    HardwareId = $npuHwId
-                    Status     = $npuDev.Status
-                })
+        if (-not $hasNpu) {
+            if ($cpuName -match 'Ryzen.*[78][0-9]{2}[0-9]U|Ryzen.*9[0-9]{2}[0-9][A-Z]|Ryzen.*AI|Ryzen.*[89][0-9]{3}H') {
+                $hasNpu = $true; $npuVendor = 'AMD'; $npuDeviceName = 'AMD XDNA NPU (heuristica por CPU)'
+            } elseif ($cpuName -match 'Core.*Ultra [1-9][0-9]{2}') {
+                $hasNpu = $true; $npuVendor = 'Intel'; $npuDeviceName = 'Intel AI Boost NPU (heuristica por CPU)'
+            } elseif ($cpuName -match 'Snapdragon X') {
+                $hasNpu = $true; $npuVendor = 'Qualcomm'; $npuDeviceName = 'Qualcomm Hexagon NPU (heuristica por CPU)'
             }
-        } else {
-            # Fallback: detectar NPU conocidas via Win32_VideoController o CPU naming
-            # AMD Ryzen AI (XDNA1/XDNA2): Ryzen 7040/8040/9000 series
-            if ($cpuName -match 'Ryzen.*[78][0-9]{2}[0-9]U|Ryzen.*9[0-9]{2}[0-9][A-Z]|Ryzen.*AI' -or
-                $cpuName -match 'Ryzen.*[89][0-9]{3}H') {
-                $hasNpu       = $true
-                $npuVendor    = 'AMD'
-                $npuDeviceName = 'AMD XDNA NPU (heuristica por CPU)'  
-            }
-            # Intel Core Ultra (Meteor Lake = MTL, Arrow Lake = ARL): Intel AI Boost
-            elseif ($cpuName -match 'Core.*Ultra [1-9][0-9]{2}') {
-                $hasNpu       = $true
-                $npuVendor    = 'Intel'
-                $npuDeviceName = 'Intel AI Boost NPU (heuristica por CPU)'
-            }
-            # Qualcomm Snapdragon X Elite / Plus
-            elseif ($cpuName -match 'Snapdragon X') {
-                $hasNpu       = $true
-                $npuVendor    = 'Qualcomm'
-                $npuDeviceName = 'Qualcomm Hexagon NPU (heuristica por CPU)'
+        }
+
+        $wmiPrinters = @(Get-CimInstance -ClassName 'Win32_Printer' -ErrorAction SilentlyContinue)
+        foreach ($prn in $wmiPrinters) {
+            if ($prn.Name -and $prn.Name -notmatch 'Microsoft Print to PDF|Microsoft XPS Document Writer|OneNote|Fax|Send To OneNote') {
+                $hasPhysicalPrinter = $true
+                $printerNames.Add("$($prn.Name)")
             }
         }
     } catch {
-        # Get-PnpDevice puede no estar disponible en WinPE o entornos minimos
-        $hasNpu = $false
+        Write-Warning "[Hardware-Engine] Error en introspeccion PnP/Perifericos: $($_.Exception.Message)"
+    }
+
+    # =========================================================================
+    # 5.6 TOPOLOGIA DE RED ACTIVA (NDIS Physical Medium - MSFT_NetAdapter)
+    # =========================================================================
+    $hasEthernet        = $false
+    $hasWiFi            = $false
+    $hasConnectedNic    = $false
+    $activeNicName      = 'Ninguno'
+    $activeNicDesc      = 'Sin conexion'
+    $activeConnMedium   = 'None'
+    $activeLinkMbps     = 0
+    $netAdaptersSummary = [System.Collections.Generic.List[PSCustomObject]]::new()
+
+    try {
+        $cimNics = @(Get-CimInstance -Namespace 'root/StandardCimv2' -ClassName 'MSFT_NetAdapter' -Filter 'HardwareInterface = True' -ErrorAction SilentlyContinue)
+        foreach ($nic in $cimNics) {
+            $nName  = if ($nic.Name) { "$($nic.Name)" } else { 'Adapter' }
+            $nDesc  = if ($nic.InterfaceDescription) { "$($nic.InterfaceDescription)" } else { '' }
+            $nMed   = if ($null -ne $nic.NdisPhysicalMedium) { [int]$nic.NdisPhysicalMedium } else { 0 }
+            $nState = if ($null -ne $nic.MediaConnectState)  { [int]$nic.MediaConnectState }  else { 2 }
+            $nSpeed = if ($null -ne $nic.Speed -and $nic.Speed -gt 0) { [int][math]::Round($nic.Speed / 1000000) } else { 0 }
+            $isConn = ($nState -eq 1)
+
+            # NdisPhysicalMedium: 14 = 802.3 Ethernet; 1, 9 = Wireless LAN / Native 802.11 Wi-Fi
+            $medType = if ($nMed -eq 14 -or $nDesc -match 'Ethernet|GbE|Gigabit|I225|I226|I219|RTL81|Killer E') {
+                $hasEthernet = $true
+                'Ethernet'
+            } elseif ($nMed -in @(1, 9) -or $nDesc -match 'Wi-Fi|Wireless|802\.11|WLAN|RZ6|AX2|BE2') {
+                $hasWiFi = $true
+                'Wi-Fi'
+            } elseif ($nMed -in @(8, 18, 19) -or $nDesc -match 'WWAN|LTE|5G') {
+                'Cellular'
+            } else {
+                'Other'
+            }
+
+            if ($isConn) {
+                $hasConnectedNic = $true
+                # Priorizar Ethernet conectado sobre Wi-Fi si ambos estan activos
+                if ($activeConnMedium -ne 'Ethernet' -or $medType -eq 'Ethernet') {
+                    $activeNicName    = $nName
+                    $activeNicDesc    = $nDesc
+                    $activeConnMedium = $medType
+                    $activeLinkMbps   = $nSpeed
+                }
+            }
+
+            $netAdaptersSummary.Add([PSCustomObject]@{
+                Name          = $nName
+                Description   = $nDesc
+                Medium        = $medType
+                IsConnected   = $isConn
+                LinkSpeedMbps = $nSpeed
+                IsUsbAdapter  = ($nic.PnPDeviceID -match '^USB\\')
+            })
+        }
+    } catch {
+        Write-Warning "[Hardware-Engine] Error en introspeccion NDIS de red: $($_.Exception.Message)"
     }
 
     # =========================================================================
@@ -748,6 +990,30 @@ function Get-SystemHardwareProfile {
     # CONSTRUCCION DEL OBJETO ESTRUCTURADO FINAL
     # =========================================================================
     $profileObj = [PSCustomObject]@{
+        OS = [PSCustomObject]@{
+            Caption                      = $osCaption
+            EditionID                    = $osEditionId
+            DisplayVersion               = $osDispVer
+            ReleaseFamily                = $osReleaseFamily
+            CurrentBuild                 = $osBuildNum
+            UBR                          = $osUbrNum
+            FullBuild                    = "$osBuildNum.$osUbrNum"
+            IsHomeEdition                = $isHomeEd
+            IsProEdition                 = $isProEd
+            IsWorkstationEdition         = $isWorkstationEd
+            IsEnterpriseOrEducation      = $isEnterpriseOrEd
+            Is22H2OrNewer                = $is22H2Plus
+            Is23H2OrNewer                = $is23H2Plus
+            Is24H2OrNewer                = $is24H2Plus
+            Is25H2OrNewer                = $is25H2Plus
+            Is26H2OrNewer                = $is26H2Plus
+            SupportsGpoEngine            = $supportsGpoEngine
+            SupportsTelemetryLevelZero   = $supportsTelZero
+            RecommendedMinTelemetryLevel = $minTelemetryLevel
+            SupportsUltimatePerformance  = $supportsUltPerf
+            SupportsBypassIO             = $is22H2Plus
+            SupportsDevDrive             = $is23H2Plus
+        }
         Platform = [PSCustomObject]@{
             IsLaptop             = $isLaptop
             IsDesktop            = $isDesktop
@@ -757,6 +1023,11 @@ function Get-SystemHardwareProfile {
             ChassisTypes         = $chassisTypes
             ChassisDescription   = $chassisDesc
             HasBattery           = $hasBattery
+            OnBattery            = $onBattery
+            IsPluggedIn          = $isPluggedIn
+            BatteryChargePercent = $batChargePct
+            BatteryStatusCode    = $batStatusCode
+            IsBatteryLow         = $isBatteryLow
             HasModernStandby     = $hasModernStandby
             PlatformSource       = $laptopSrc
             ComputerManufacturer = $compManufacturer
@@ -785,6 +1056,7 @@ function Get-SystemHardwareProfile {
         RAM = [PSCustomObject]@{
             TotalBytes           = $ramBytes
             TotalGiB             = $ramGiB
+            TotalGB              = $ramGiB
             IsLowRAM             = $isLowRAM
             ModuleCount          = $moduleCount
             ChannelCount         = $channelCount
@@ -794,17 +1066,27 @@ function Get-SystemHardwareProfile {
             SpeedMHz             = $ramSpeedMHz
         }
         Disk = [PSCustomObject]@{
-            BootDiskNumber       = $bootDiskNumber
-            BootBusType          = $diskBusType
-            BootMediaType        = $diskMediaType
-            BootModel            = $bootModel
-            IsNVMe               = $isNVMe
-            IsSATA               = $isSATA
-            IsHDD                = $isHDD
-            IsSSD                = $isSSD
-            DiskLabel            = $diskLabel
-            IsDirectStorageReady = $isBypassIOSupported
-            DirectStorageStatus  = $directStorageStatus
+            BootDiskNumber         = $bootDiskNumber
+            BootBusType            = $diskBusType
+            BootMediaType          = $diskMediaType
+            BootModel              = $bootModel
+            IsNVMe                 = $isNVMe
+            IsSATA                 = $isSATA
+            IsHDD                  = $isHDD
+            IsSSD                  = $isSSD
+            DiskLabel              = $diskLabel
+            IsDirectStorageReady   = $isBypassIOSupported
+            DirectStorageStatus    = $directStorageStatus
+            PhysicalDisks          = @($physicalDiskList)
+            Volumes                = @($volumeList)
+            HasAnyHDD              = $hasAnyHdd
+            HasPhysicalHDD         = $hasPhysicalHdd
+            HasAnySSD              = $hasAnySsd
+            HasAnyNVMe             = $hasAnyNvme
+            HasReFS                = $hasAnyRefs
+            SystemDriveFreeGB      = $sysFreeGB
+            SystemDriveFreePercent = $sysFreePct
+            IsSystemDriveLowSpace  = ($sysFreeGB -lt 15.0 -or $sysFreePct -lt 10.0)
         }
         GPU = [PSCustomObject]@{
             Devices              = @($gpuDevices)
@@ -824,6 +1106,30 @@ function Get-SystemHardwareProfile {
             DeviceName           = $npuDeviceName
             Devices              = @($npuDevices)
             IsAiPc               = $hasNpu
+        }
+        Network = [PSCustomObject]@{
+            HasEthernet            = $hasEthernet
+            HasWiFi                = $hasWiFi
+            HasConnectedAdapter    = $hasConnectedNic
+            ActiveAdapterName      = $activeNicName
+            ActiveAdapterDesc      = $activeNicDesc
+            ActiveConnectionMedium = $activeConnMedium
+            ActiveLinkSpeedMbps    = $activeLinkMbps
+            IsHighSpeedEthernet    = ($activeConnMedium -eq 'Ethernet' -and $activeLinkMbps -ge 1000)
+            IsWirelessActive       = ($activeConnMedium -eq 'Wi-Fi')
+            Adapters               = @($netAdaptersSummary)
+        }
+        Peripherals = [PSCustomObject]@{
+            HasBluetooth         = $hasBluetooth
+            BluetoothDeviceCount = $btDeviceCount
+            HasPhysicalPrinter   = $hasPhysicalPrinter
+            PrinterNames         = @($printerNames)
+            HasAudioEndpoints    = $hasAudioEndpoints
+            HasUsbAudio          = $hasUsbAudio
+            HasWebcam            = $hasWebcam
+            HasBiometrics        = $hasBiometrics
+            HasGamepad           = $hasGamepad
+            HasTpm20             = $hasTpm20
         }
         Profile = [PSCustomObject]@{
             Id                   = $profileId
@@ -859,6 +1165,12 @@ function Format-HardwareSummary {
     Write-Host "  +$border+" -ForegroundColor DarkCyan
 
     Write-Host ("  | Perfil    : {0,-41} |" -f $Profile.Profile.DisplayName) -ForegroundColor White
+
+    if ($Profile.OS) {
+        $osStr = "$($Profile.OS.EditionID) $($Profile.OS.ReleaseFamily) (Build $($Profile.OS.FullBuild))"
+        if ($osStr.Length -gt 41) { $osStr = $osStr.Substring(0, 38) + '...' }
+        Write-Host ("  | SO Host   : {0,-41} |" -f $osStr) -ForegroundColor Cyan
+    }
 
     # CPU
     $cpuDisplay = $Profile.CPU.Name
@@ -930,6 +1242,19 @@ function Format-HardwareSummary {
     # RDNA3 iGPU
     if ($Profile.GPU.HasRdna3Igpu) {
         Write-Host ("  | iGPU Tipo : {0,-41} |" -f "RDNA3/3.5 (HAGS + MSI Mode aplicable)") -ForegroundColor Cyan
+    }
+
+    # Red Activa
+    if ($Profile.Network) {
+        $netStr = "$($Profile.Network.ActiveConnectionMedium) ($($Profile.Network.ActiveAdapterName) @ $($Profile.Network.ActiveLinkSpeedMbps) Mbps)"
+        if ($netStr.Length -gt 41) { $netStr = $netStr.Substring(0, 38) + '...' }
+        Write-Host ("  | Red Activa: {0,-41} |" -f $netStr) -ForegroundColor Gray
+    }
+
+    # Energia (AC / Bateria)
+    if ($Profile.Platform -and $Profile.Platform.HasBattery) {
+        $pwrStr = if ($Profile.Platform.OnBattery) { "En Bateria DC ($($Profile.Platform.BatteryChargePercent)%)" } else { "Conectado a Red AC ($($Profile.Platform.BatteryChargePercent)%)" }
+        Write-Host ("  | Energia   : {0,-41} |" -f $pwrStr) -ForegroundColor $(if($Profile.Platform.OnBattery){'Yellow'}else{'Green'})
     }
 
     # Base ISO

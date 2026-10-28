@@ -117,6 +117,28 @@ if (-not $uiLoaded -or -not (Get-Command Show-UnifiedBanner -ErrorAction Silentl
     function Write-Info         { param($Message) Write-Host "  [i] $Message" -ForegroundColor DarkGray }
 }
 
+# Carga de Hardware-Engine si esta disponible
+$hwEnginePaths = @(
+    (Join-Path (Split-Path $PSScriptRoot -Parent) "Core\Hardware-Engine.ps1"),
+    (Join-Path $PSScriptRoot "Core\Hardware-Engine.ps1"),
+    (Join-Path $PSScriptRoot "Hardware-Engine.ps1"),
+    (Join-Path (Split-Path $PSScriptRoot -Parent) "scripts\Core\Hardware-Engine.ps1"),
+    "$env:WINDIR\Setup\Scripts\Core\Hardware-Engine.ps1",
+    "C:\Windows\Setup\Scripts\Core\Hardware-Engine.ps1"
+)
+$hwLoaded = $false
+foreach ($p in $hwEnginePaths) {
+    if (Test-Path $p) {
+        try {
+            . $p
+            $hwLoaded = $true
+            break
+        } catch {
+            Write-Warning "No se pudo dot-sourcear Hardware-Engine.ps1: $($_.Exception.Message)"
+        }
+    }
+}
+
 # -----------------------------------------------------------------------------
 # 1. FUNCION PRINCIPAL: Invoke-RomanOSMemoryTrim
 # -----------------------------------------------------------------------------
@@ -132,16 +154,55 @@ function Invoke-RomanOSMemoryTrim {
     $totalInitialBytes = 0
     $totalFinalBytes = 0
 
+    $hw = if (Get-Command 'Get-SystemHardwareProfile' -ErrorAction SilentlyContinue) {
+        try {
+            Get-SystemHardwareProfile
+        } catch {
+            Write-Warn "No se pudo obtener perfil de hardware: $($_.Exception.Message)"
+            $null
+        }
+    } else { $null }
+
+    $memTier = if ($hw -and $hw.RAM) {
+        if (Get-Command 'Get-RomanOSMemoryTier' -ErrorAction SilentlyContinue) {
+            Get-RomanOSMemoryTier -RamGiB $hw.RAM.TotalGiB
+        } else {
+            [PSCustomObject]@{ Tier = if ($hw.RAM.IsLowRAM) { 'Low' } else { 'Balanced' } }
+        }
+    } else {
+        $null
+    }
+
     if (-not $Silent) {
         Show-UnifiedBanner -Title "romanOS MEMORY TRIM" -Subtitle "Optimizacion Quirurgica de Working Set (psapi.dll)"
+        if ($hw) {
+            $tierName = if ($memTier) { $memTier.Tier } else { "Estandar" }
+            $vramInfo = if ($hw.GPU -and $hw.GPU.HasDedicatedGpu) { "dGPU Dedicada ($($hw.GPU.GpuSummary))" } else { "APU / Memoria Compartida" }
+            Write-Host "  RAM Total  : $($hw.RAM.TotalGiB) GiB (Tier: $tierName) | Graficos: $vramInfo" -ForegroundColor Gray
+            if ($hw.OS) {
+                Write-Host "  Sistema    : $($hw.OS.Caption) $($hw.OS.ReleaseFamily) (Build $($hw.OS.FullBuild))" -ForegroundColor Gray
+            }
+        }
         Write-StepHeader -StepNumber 1 -TotalSteps 2 -Message "Inspeccionando procesos del sistema en reposo..."
+    }
+
+    # Si es Low RAM (< 8GB) o APU con memoria compartida, expandir de forma segura los targets a procesos idle
+    $effectiveTargets = [System.Collections.Generic.List[string]]::new()
+    foreach ($t in $Targets) { [void]$effectiveTargets.Add($t) }
+    if ($memTier -and ($memTier.Tier -eq 'Low' -or ($hw -and $hw.GPU -and $hw.GPU.HasIntegratedOnly))) {
+        $candidateIdle = @('Widgets', 'GameBarFTServer', 'TextInputHost', 'PhoneExperienceHost')
+        foreach ($c in $candidateIdle) {
+            if (-not $effectiveTargets.Contains($c) -and (Get-Process -Name $c -ErrorAction SilentlyContinue)) {
+                [void]$effectiveTargets.Add($c)
+            }
+        }
     }
 
     # Pre-identificar instancias de WebView2 hijas de SearchHost
     $searchHostPids = @(Get-Process -Name "SearchHost" -ErrorAction SilentlyContinue | ForEach-Object { $_.Id })
     $webViewPidsToTrim = [System.Collections.Generic.HashSet[int]]::new()
 
-    if ('msedgewebview2' -in $Targets) {
+    if ('msedgewebview2' -in $effectiveTargets) {
         try {
             $cimList = @(Get-CimInstance Win32_Process -Filter "Name = 'msedgewebview2.exe'" -ErrorAction SilentlyContinue)
             foreach ($cp in $cimList) {
@@ -159,7 +220,7 @@ function Invoke-RomanOSMemoryTrim {
         Write-StepHeader -StepNumber 2 -TotalSteps 2 -Message "Ejecutando EmptyWorkingSet sobre los procesos objetivo..."
     }
 
-    foreach ($targetName in $Targets) {
+    foreach ($targetName in $effectiveTargets) {
         $procs = @(Get-Process -Name $targetName -ErrorAction SilentlyContinue)
         if ($procs.Count -eq 0) {
             if (-not $Silent) {

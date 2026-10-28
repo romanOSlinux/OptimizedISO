@@ -38,7 +38,21 @@ Write-Host "  ║       DEPURACIÓN SEGURA DE DRIVERSTORE - romanOS             
 Write-Host "  ╚══════════════════════════════════════════════════════════════╝" -ForegroundColor Cyan
 Write-Host ""
 
-# 1. Comprobar privilegios administrativos
+# Cargar Motor de Hardware y Telemetria Contextual
+$hwEngineCandidates = @(
+    (Join-Path (Split-Path $PSScriptRoot -Parent) "Core\Hardware-Engine.ps1"),
+    (Join-Path $PSScriptRoot "..\Core\Hardware-Engine.ps1"),
+    "$env:WINDIR\Setup\Scripts\Core\Hardware-Engine.ps1"
+)
+foreach ($hwPath in $hwEngineCandidates) {
+    if (Test-Path $hwPath) { . $hwPath; break }
+}
+$hwProfile = if (Get-Command "Get-SystemHardwareProfile" -ErrorAction SilentlyContinue) { Get-SystemHardwareProfile } else { $null }
+if ($hwProfile) {
+    Write-Host "  [Contexto] SO: $($hwProfile.OS.EditionID) $($hwProfile.OS.ReleaseFamily) ($($hwProfile.OS.FullBuild)) | CPU: $($hwProfile.CPU.Vendor) | GPU: $($hwProfile.GPU.GpuSummary)" -ForegroundColor DarkCyan
+}
+
+# 1. Comprobar privilegios administrativos y estado de bateria DC
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 if (-not $isAdmin) {
     if ($PSBoundParameters.ContainsKey('WhatIf')) {
@@ -48,8 +62,12 @@ if (-not $isAdmin) {
         return [PSCustomObject]@{ Success = $false; Error = "Privilegios insuficientes" }
     }
 }
+if ($hwProfile -and $hwProfile.Platform.IsBatteryLow -and -not $PSBoundParameters.ContainsKey('WhatIf')) {
+    Write-Host "  [!] Portátil con batería crítica ($($hwProfile.Platform.BatteryChargePercent)%). Se omite la desinstalación de drivers PnP por seguridad." -ForegroundColor Yellow
+    return [PSCustomObject]@{ Success = $true; RemovedCount = 0; SkippedByBattery = $true }
+}
 
-Write-Host "  [1/3] Identificando controladores en uso activo por el hardware..." -ForegroundColor Gray
+Write-Host "  [1/3] Identificando controladores en uso activo por el hardware conectado..." -ForegroundColor Gray
 
 $activeInfNames = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
 try {
@@ -103,34 +121,39 @@ if ($currentOem) { $oemList.Add([PSCustomObject]$currentOem) }
 
 Write-Host "        Total de controladores OEM registrados: $($oemList.Count)" -ForegroundColor DarkGray
 
-# Marcar cuáles están activos
+# Marcar cuáles están activos y parsear versión/fecha semántica real para ordenamiento determinista
 foreach ($oem in $oemList) {
     if ($activeInfNames.Contains($oem.PublishedName)) {
         $oem.InUse = $true
     }
+    $parsedVer = [version]"0.0.0.0"
+    if ($oem.DriverVersion -match '(\d+\.\d+(?:\.\d+){0,2})') {
+        try { $parsedVer = [version]$matches[1] } catch { $parsedVer = [version]"0.0.0.0" }
+    }
+    $parsedDate = [datetime]::MinValue
+    if ($oem.DriverDate -match '(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{4}|\d{4}[\/\-]\d{1,2}[\/\-]\d{1,2})') {
+        try { $parsedDate = [datetime]::Parse($matches[1], [System.Globalization.CultureInfo]::InvariantCulture) } catch { $parsedDate = [datetime]::MinValue }
+    }
+    $oem | Add-Member -NotePropertyName "ParsedVersion" -NotePropertyValue $parsedVer -Force
+    $oem | Add-Member -NotePropertyName "ParsedDate"    -NotePropertyValue $parsedDate -Force
 }
 
 # 3. Detectar candidatos obsoletos / huérfanos
-# Si hay múltiples controladores con el mismo OriginalFileName y ProviderName, conservar solo el más reciente o el activo
+# Si hay múltiples controladores con el mismo OriginalFileName y ProviderName, conservar siempre la versión semántica más reciente y cualquier versión en uso
 $candidates = [System.Collections.Generic.List[PSCustomObject]]::new()
 
 $grouped = $oemList | Group-Object -Property OriginalFileName, ProviderName
 
 foreach ($grp in $grouped) {
     if ($grp.Count -gt 1) {
-        # Hay versiones duplicadas del mismo controlador
-        $sorted = $grp.Group | Sort-Object -Property DriverDate, DriverVersion -Descending
-        # Conservar el primero (más nuevo) o el que esté en uso activo
-        for ($i = 0; $i -lt $sorted.Count; $i++) {
+        # Ordenamiento semántico real por [version] y [datetime], nunca alfabético plano
+        $sorted = @($grp.Group | Sort-Object -Property ParsedVersion, ParsedDate, DriverVersion -Descending)
+        for ($i = 1; $i -lt $sorted.Count; $i++) {
             $item = $sorted[$i]
-            if (-not $item.InUse -and ($i -gt 0 -or @($sorted | Where-Object { $_.InUse }).Count -gt 0)) {
-                # Solo eliminar si NO es el único y NO está en uso
+            if (-not $item.InUse) {
                 $candidates.Add($item)
             }
         }
-    } else {
-        # Controlador único. Si no está en uso y pertenece a categorías típicas de bloat o dispositivos desconectados
-        # No se elimina agresivamente salvo que el usuario lo indique
     }
 }
 

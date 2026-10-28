@@ -178,6 +178,7 @@ PLAN-<NNNN>-<fecha>-<slug>.md
 | 0160 | [PLAN-0160-20261021-correlacion-hardware-aware-apu-dgpu-modo-juego.md](PLAN-0160-20261021-correlacion-hardware-aware-apu-dgpu-modo-juego.md) | 2026-10-21 | Correlación Cruzada CPU-GPU Hardware-Aware para APUs AMD con GPU Dedicada PCIe en Modo Juego | COMPLETADO |
 | 0161 | [PLAN-0161-20261024-transicion-produccion-universal-y-sincronizacion-git.md](PLAN-0161-20261024-transicion-produccion-universal-y-sincronizacion-git.md) | 2026-10-24 | Transición hacia Producción Universal, Saneamiento de Residuos y Sincronización en Git | COMPLETADO |
 | 0162 | [PLAN-0162-20261027-auditoria-profunda-integral-fuentes-oficiales-y-depuracion-lastres.md](PLAN-0162-20261027-auditoria-profunda-integral-fuentes-oficiales-y-depuracion-lastres.md) | 2026-10-27 | Auditoría Profunda Integral del Proyecto contra Fuentes Oficiales, Corrección de Defectos y Depuración de Lastres | COMPLETADO |
+| 0163 | [PLAN-0163-20261027-inteligencia-contextual-so-hardware-control-center-y-modulos.md](PLAN-0163-20261027-inteligencia-contextual-so-hardware-control-center-y-modulos.md) | 2026-10-27 | Auditoría Individual e Inteligencia Contextual (SO + Hardware Conectado) en Scripts del Control Center | COMPLETADO |
 
 
 

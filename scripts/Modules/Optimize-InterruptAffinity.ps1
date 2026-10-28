@@ -338,19 +338,37 @@ function Invoke-RomanOSInterruptOptimization {
                 $targetPriority = if ($dev.Category -in @("GPU", "Storage")) { 3 } else { 2 }
                 Set-ItemProperty -Path $affKey -Name "DevicePriority" -Value $targetPriority -Type DWord -Force
 
-                # Política de Afinidad
-                if ($Strategy -eq "SpreadAcrossCPUs") {
+                # Política de Afinidad Inteligente / Hardware-Aware
+                $effectiveStrategy = $Strategy
+                if ($Strategy -eq "AutoDetectTopology") {
+                    $hwTopo = if (Get-Command 'Get-SystemHardwareProfile' -ErrorAction SilentlyContinue) {
+                        try {
+                            Get-SystemHardwareProfile
+                        } catch {
+                            Write-Warn "No se pudo leer perfil de hardware: $($_.Exception.Message)"
+                            $null
+                        }
+                    } else { $null }
+
+                    if ($hwTopo -and $hwTopo.CPU -and ($hwTopo.CPU.IsHybrid -or $hwTopo.CPU.IsDualCcdX3D)) {
+                        $effectiveStrategy = "SpreadAcrossCPUs"
+                    } else {
+                        $effectiveStrategy = "ExcludeCoreZero"
+                    }
+                }
+
+                if ($effectiveStrategy -eq "SpreadAcrossCPUs") {
                     Set-ItemProperty -Path $affKey -Name "DevicePolicy" -Value 5 -Type DWord -Force
                     # En modo spread, se limpia cualquier override manual de procesadores
                     Remove-ItemProperty -Path $affKey -Name "AssignmentSetOverride" -ErrorAction SilentlyContinue
-                } elseif ($Strategy -eq "ExcludeCoreZero") {
+                } elseif ($effectiveStrategy -eq "ExcludeCoreZero") {
                     Set-ItemProperty -Path $affKey -Name "DevicePolicy" -Value 4 -Type DWord -Force
                     Set-ItemProperty -Path $affKey -Name "AssignmentSetOverride" -Value $coreZeroMaskBytes -Type Binary -Force
-                } else { # AutoDetectTopology fallback
+                } else { # Fallback seguro
                     Set-ItemProperty -Path $affKey -Name "DevicePolicy" -Value 5 -Type DWord -Force
                 }
 
-                Write-OK "Optimizado: $devDesc -> MSI: Activo | Prioridad: $(if ($targetPriority -eq 3) { 'High' } else { 'Normal' }) | Directiva: $Strategy"
+                Write-OK "Optimizado: $devDesc -> MSI: Activo | Prioridad: $(if ($targetPriority -eq 3) { 'High' } else { 'Normal' }) | Directiva: $effectiveStrategy"
                 $appliedCount++
             } catch {
                 Write-ErrorMsg "Fallo al calibrar $($devDesc): $($_.Exception.Message)"
@@ -440,6 +458,18 @@ if ($Action -ne "None") {
                 Write-Info "Ejecute 'Optimize-InterruptAffinity.cmd' o use '-Action Optimize' para calibrarla en 1-clic."
             } else {
                 Write-OK "GPU y subsistema crítico operando con asignación óptima de interrupciones."
+            }
+
+            $hwContext = if (Get-Command 'Get-SystemHardwareProfile' -ErrorAction SilentlyContinue) {
+                try {
+                    Get-SystemHardwareProfile
+                } catch {
+                    Write-Warn "No se pudo consultar perfil de hardware: $($_.Exception.Message)"
+                    $null
+                }
+            } else { $null }
+            if ($hwContext -and $hwContext.Peripherals -and $hwContext.Peripherals.HasUsbAudio) {
+                Write-Info "DACs / Interfaces USB Audio activos detectados. Se garantiza su aislamiento para cero dropouts DPC."
             }
 
             $dur = [math]::Round(((Get-Date) - $scriptStartTime).TotalSeconds, 2)

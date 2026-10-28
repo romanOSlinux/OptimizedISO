@@ -57,7 +57,7 @@ Write-Host " romanOS / OptimizedISO - OPTIMIZADOR POLIMORFICO DE CPU Y SILICIO  
 Write-Host "==========================================================================" -ForegroundColor Cyan
 Write-Host " Accion: $Action | Host: $env:COMPUTERNAME | Admin: $isAdmin" -ForegroundColor DarkGray
 
-# 1. Obtener perfil de hardware
+# 1. Obtener perfil de hardware y SO
 $hw = if ($CustomHardwareProfile) {
     $CustomHardwareProfile
 } elseif (Get-Command 'Get-SystemHardwareProfile' -ErrorAction SilentlyContinue) {
@@ -69,6 +69,22 @@ $hw = if ($CustomHardwareProfile) {
 if (-not $hw) {
     Write-Error "[Optimize-CpuSilicon] No se pudo obtener el perfil de hardware del sistema."
     exit 1
+}
+
+if ($hw.OS) {
+    Write-Host " Sistema: $($hw.OS.Caption) $($hw.OS.ReleaseFamily) (Build $($hw.OS.FullBuild))" -ForegroundColor Gray
+}
+if ($hw.Platform) {
+    $pwrStr = if ($hw.Platform.OnBattery) { "BATERIA ($($hw.Platform.BatteryChargePercent)%)" } else { "CORRIENTE AC" }
+    Write-Host " Chasis: $($hw.Platform.ChassisDescription) | Energia: $pwrStr" -ForegroundColor Gray
+}
+
+# Guardia de Bateria Critica
+if ($hw.Platform -and $hw.Platform.OnBattery -and $hw.Platform.IsBatteryLow) {
+    Write-Warning "[Optimize-CpuSilicon] Bateria baja ($($hw.Platform.BatteryChargePercent)%). Se bloquea la aplicacion de politicas de alto rendimiento para prevenir apagados imprevistos."
+    if ($Action -eq "Optimize") {
+        return [PSCustomObject]@{ Status = "AbortedLowBattery"; BatteryPercent = $hw.Platform.BatteryChargePercent }
+    }
 }
 
 # 2. Consultar politica canónica de silicio
@@ -94,6 +110,9 @@ Write-Host ""
 Write-Host ">>> Arquitectura de Silicio Detectada:" -ForegroundColor Yellow
 Write-Host "  Procesador : $($hw.CPU.Name)" -ForegroundColor White
 Write-Host "  Familia    : $($policy.DisplayName) [$($policy.ArchitectureFamily)]" -ForegroundColor Green
+if ($hw.OS -and $hw.OS.Is24H2OrNewer) {
+    Write-Host "  Scheduler  : Windows 11 $($hw.OS.ReleaseFamily) con asignacion nativa optimizada (Microsoft branch prediction & scheduler)" -ForegroundColor DarkGray
+}
 Write-Host "  Fundamento : $($policy.Rationale)" -ForegroundColor Gray
 Write-Host ""
 Write-Host ">>> Directivas de Kernel Prescritas:" -ForegroundColor Yellow

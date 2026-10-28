@@ -45,6 +45,22 @@ Write-Host "  ║       DESCARGA DE CONTROLADORES CRÍTICOS - romanOS           
 Write-Host "  ╚══════════════════════════════════════════════════════════════╝" -ForegroundColor Cyan
 Write-Host ""
 
+$hwEngineCandidates = @(
+    (Join-Path (Split-Path $PSScriptRoot -Parent) "Core\Hardware-Engine.ps1"),
+    (Join-Path $PSScriptRoot "..\Core\Hardware-Engine.ps1"),
+    "$env:WINDIR\Setup\Scripts\Core\Hardware-Engine.ps1"
+)
+foreach ($hwPath in $hwEngineCandidates) {
+    if (Test-Path $hwPath) { . $hwPath; break }
+}
+$hwProfile = if (Get-Command "Get-SystemHardwareProfile" -ErrorAction SilentlyContinue) { Get-SystemHardwareProfile } else { $null }
+if ($hwProfile) {
+    Write-Host "  [Contexto Host] SO: $($hwProfile.OS.ReleaseFamily) ($($hwProfile.OS.FullBuild)) | CPU: $($hwProfile.CPU.Vendor) ($($hwProfile.CPU.Name)) | VM: $($hwProfile.Platform.IsVirtualMachine)" -ForegroundColor DarkCyan
+    if ($hwProfile.CPU.Vendor -eq 'AMD' -and -not $hwProfile.Platform.IsVirtualMachine) {
+        Write-Host "  [i] Nota de Hardware: Este equipo usa plataforma AMD (no requiere Intel RST VMD localmente, pero se descarga para compatibilidad universal de la ISO)." -ForegroundColor Gray
+    }
+}
+
 # Determinar ruta base
 if ([string]::IsNullOrWhiteSpace($DestinationPath)) {
     if ($PSScriptRoot -and (Test-Path $PSScriptRoot)) {

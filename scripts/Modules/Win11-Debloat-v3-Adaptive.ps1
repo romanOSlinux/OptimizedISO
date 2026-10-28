@@ -544,7 +544,9 @@ if ($hwProfileObj) {
     $ramChannels      = $hwProfileObj.RAM.ChannelCount
     $isSingleChannel  = $hwProfileObj.RAM.IsSingleChannel
     $isHDD            = $hwProfileObj.Disk.IsHDD
+    $hasAnyHDD        = if ($hwProfileObj.Disk.HasAnyHDD -or $hwProfileObj.Disk.HasPhysicalHDD) { $true } else { $isHDD }
     $isNVMe           = $hwProfileObj.Disk.IsNVMe
+    $hasReFS          = [bool]$hwProfileObj.Disk.HasReFS
     $diskBusType      = $hwProfileObj.Disk.BootBusType
     $diskLabel        = $hwProfileObj.Disk.DiskLabel
     $cpuName          = $hwProfileObj.CPU.Name
@@ -561,6 +563,10 @@ if ($hwProfileObj) {
     $gpuObjs          = @($hwProfileObj.GPU.Devices)
     $hasNpu           = $hwProfileObj.NPU.HasNpu
     $npuName          = $hwProfileObj.NPU.DeviceName
+    $hasBluetooth     = if ($hwProfileObj.Peripherals) { [bool]$hwProfileObj.Peripherals.HasBluetooth } else { $true }
+    $hasPrinters      = if ($hwProfileObj.Peripherals) { [bool]$hwProfileObj.Peripherals.HasPrinters } else { $true }
+    $hasBiometrics    = if ($hwProfileObj.Peripherals) { [bool]$hwProfileObj.Peripherals.HasBiometrics } else { $false }
+    $hasUsbAudio      = if ($hwProfileObj.Peripherals) { [bool]$hwProfileObj.Peripherals.HasUsbAudio } else { $false }
     $hwProfile        = $hwProfileObj.Profile.DisplayName
     $isIsoOptimized   = $hwProfileObj.Profile.IsIsoOptimized
 } else {
@@ -575,7 +581,13 @@ if ($hwProfileObj) {
     $ramChannels = 0
     $isSingleChannel = $false
     $isHDD    = $false
+    $hasAnyHDD = $false
+    $hasReFS  = $false
     $isNVMe   = $true
+    $hasBluetooth = $true
+    $hasPrinters  = $true
+    $hasBiometrics = $false
+    $hasUsbAudio   = $false
     $diskBusType = 'NVMe/SSD'
     $diskLabel = 'SSD (fallback)'
     $cpuObj   = Get-CimInstance Win32_Processor -ErrorAction SilentlyContinue
@@ -1786,6 +1798,9 @@ if ($activeServices.Count -eq 0) {
             $skip = $false
             if ($hasNpu -and ($_.Name -match 'NPU' -or $_.DisplayName -match 'NPU|OpenVINO|Neural')) { $skip = $true; Write-Host "  - Protegido: $($_.DisplayName) (NPU AI Boost)" -ForegroundColor DarkGray }
             if ($hasMuxRisk -and ($_.Name -match 'nvdisplay|nvcontainer')) { $skip = $true; Write-Host "  - Protegido: $($_.DisplayName) (MUX Switch)" -ForegroundColor DarkGray }
+            if ($hasPrinters -and ($_.Name -eq 'Spooler')) { $skip = $true; Write-Host "  - Protegido: Spooler (Impresoras detectadas)" -ForegroundColor DarkGray }
+            if ($hasBiometrics -and ($_.Name -eq 'WbioSrvc')) { $skip = $true; Write-Host "  - Protegido: WbioSrvc (Biometria / Windows Hello detectado)" -ForegroundColor DarkGray }
+            if ($hasAnyHDD -and ($_.Name -eq 'WSearch')) { $skip = $true; Write-Host "  - Protegido: WSearch (HDD presente en el sistema: indexer preservado)" -ForegroundColor DarkGray }
             -not $skip
         }
     }
@@ -1949,7 +1964,7 @@ if ($isHDD) {
 
 # -- SysMain segun RAM y disco --
 $sysMainSvc = Get-Service -Name SysMain -ErrorAction SilentlyContinue
-if ($isLowRAM -and -not $isHDD -and -not $isARM64) {
+if ($isLowRAM -and -not $hasAnyHDD -and -not $isARM64) {
     # RAM escasa + SSD: deshabilitar SysMain (libera RAM real, SSD no necesita pre-carga)
     if ($sysMainSvc) {
         try {
@@ -1960,18 +1975,18 @@ if ($isLowRAM -and -not $isHDD -and -not $isARM64) {
     }
 } elseif ($isARM64) {
     Write-Host "    - SysMain MANTENIDO activo (Modo Seguro ARM64: Prism requiere agresividad de cache)." -ForegroundColor Green
-} elseif ($isLowRAM -and $isHDD) {
+} elseif ($isLowRAM -and $hasAnyHDD) {
     # RAM escasa + HDD: mantener SysMain igualmente (paginar a HDD es peor que SysMain)
-    Write-Host "    - SysMain MANTENIDO activo (HDD + poca RAM: paginar a HDD seria peor)." -ForegroundColor Green
-} elseif ($isHDD) {
+    Write-Host "    - SysMain MANTENIDO activo (HDD detectado + poca RAM: paginar a HDD seria peor)." -ForegroundColor Green
+} elseif ($hasAnyHDD) {
     # HDD (cualquier RAM): mantener SysMain -- pre-carga en HDD mejora experiencia
-    Write-Host "    - SysMain MANTENIDO activo (HDD: el prefetch reduce tiempos de carga)." -ForegroundColor Green
+    Write-Host "    - SysMain MANTENIDO activo (HDD detectado: el prefetch reduce tiempos de carga en disco magnetico)." -ForegroundColor Green
 }
 
 # -- MMAgent: compresion de memoria segun perfil --
 $sysMainNowDisabled = ($null -ne (Get-Service SysMain -EA SilentlyContinue)) -and
                       ((Get-Service SysMain -EA SilentlyContinue).StartType -eq 'Disabled')
-if ($sysMainNowDisabled -and -not $isHDD) {
+if ($sysMainNowDisabled -and -not $hasAnyHDD) {
     # SysMain off + SSD: sin compresion (CPU libre mas valioso que RAM comprimida en SSD rapido)
     try {
         Disable-MMAgent -MemoryCompression -ErrorAction Stop 2>$null

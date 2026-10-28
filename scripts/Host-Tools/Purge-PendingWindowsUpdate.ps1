@@ -37,9 +37,22 @@ if (-not $isAdmin) {
 }
 
 # -----------------------------------------------------------------------------
-# 2. DETENCIÓN TEMPORAL DE SERVICIOS
+# 2. DETENCIÓN TEMPORAL DE SERVICIOS Y TELEMETRIA DE SO
 # -----------------------------------------------------------------------------
+$hwEngineCandidates = @(
+    (Join-Path (Split-Path $PSScriptRoot -Parent) "Core\Hardware-Engine.ps1"),
+    (Join-Path $PSScriptRoot "..\Core\Hardware-Engine.ps1"),
+    "$env:WINDIR\Setup\Scripts\Core\Hardware-Engine.ps1"
+)
+foreach ($hwPath in $hwEngineCandidates) {
+    if (Test-Path $hwPath) { . $hwPath; break }
+}
+$hwProfile = if (Get-Command "Get-SystemHardwareProfile" -ErrorAction SilentlyContinue) { Get-SystemHardwareProfile } else { $null }
+
 Write-Host "`n=== ROMANOS: PURGA SEGURA DE ACTUALIZACIONES EN COLA ===" -ForegroundColor Cyan
+if ($hwProfile) {
+    Write-Host "  [Contexto SO] $($hwProfile.OS.Caption) [$($hwProfile.OS.EditionID) | $($hwProfile.OS.ReleaseFamily) Build $($hwProfile.OS.FullBuild)]" -ForegroundColor DarkCyan
+}
 Write-Host "[1/5] Deteniendo servicios de Windows Update y Orquestacion..." -ForegroundColor Gray
 
 $targetServices = @("wuauserv", "UsoSvc", "BITS", "dosvc")
@@ -172,7 +185,10 @@ public static class CbsKeyObliterator
                     rk.SetAccessControl(rs);
                 }
             }
-            catch {}
+            catch (Exception ex)
+            {
+                System.Diagnostics.Trace.WriteLine("Fallo no critico al tomar propiedad de clave: " + ex.Message);
+            }
             finally
             {
                 RegCloseKey(hKey);
@@ -197,7 +213,10 @@ public static class CbsKeyObliterator
                     rk.SetAccessControl(rs);
                 }
             }
-            catch {}
+            catch (Exception ex)
+            {
+                System.Diagnostics.Trace.WriteLine("Fallo no critico al asignar DACL de clave: " + ex.Message);
+            }
             finally
             {
                 RegCloseKey(hKey);
@@ -255,9 +274,9 @@ if (Test-Path $cbsRebootPath) {
 }
 
 # -----------------------------------------------------------------------------
-# 4. PURGA DE ARCHIVOS DE DESCARGA EN SOFTWAREDISTRIBUTION
+# 4. PURGA DE ARCHIVOS DE DESCARGA Y CARPETAS DE STAGING ($WINDOWS.~BT / $WINDOWS.~WS)
 # -----------------------------------------------------------------------------
-Write-Host "[3/5] Purgando directorio de descargas SoftwareDistribution\Download..." -ForegroundColor Gray
+Write-Host "[3/5] Purgando directorio de descargas SoftwareDistribution\Download y staging..." -ForegroundColor Gray
 
 $downloadPath = Join-Path $env:SystemRoot "SoftwareDistribution\Download"
 if (Test-Path $downloadPath) {
@@ -268,6 +287,29 @@ if (Test-Path $downloadPath) {
         Write-Host "  [OK] Descargas temporales purgadas ($itemCount elementos removidos)." -ForegroundColor Green
     } catch {
         Write-Warning "Aviso al limpiar archivos en SoftwareDistribution: $($_.Exception.Message)"
+    }
+}
+
+$sysDrive = if ($env:SystemDrive) { $env:SystemDrive } else { "C:" }
+foreach ($stageDir in @("$sysDrive\`$WINDOWS.~BT", "$sysDrive\`$WINDOWS.~WS")) {
+    if (Test-Path -LiteralPath $stageDir) {
+        try {
+            Remove-Item -LiteralPath $stageDir -Recurse -Force -ErrorAction SilentlyContinue
+            Write-Host "  [OK] Carpeta de staging de Feature Update eliminada: $stageDir" -ForegroundColor Green
+        } catch {
+            Write-Warning "No se pudo eliminar carpeta de staging ($stageDir): $($_.Exception.Message)"
+        }
+    }
+}
+
+$pendingXmlPath = Join-Path $env:SystemRoot "WinSxS\pending.xml"
+if (Test-Path -LiteralPath $pendingXmlPath) {
+    Write-Host "  - Detectado WinSxS\pending.xml activo; ejecutando DISM /RevertPendingActions..." -ForegroundColor Yellow
+    try {
+        $dismRev = Start-Process -FilePath "dism.exe" -ArgumentList @("/Online", "/Cleanup-Image", "/RevertPendingActions") -Wait -PassThru -NoNewWindow
+        Write-Host "  [OK] DISM /RevertPendingActions finalizado (ExitCode: $($dismRev.ExitCode))." -ForegroundColor Green
+    } catch {
+        Write-Warning "Aviso ejecutando DISM /RevertPendingActions: $($_.Exception.Message)"
     }
 }
 
@@ -293,8 +335,9 @@ $stillWuReboot = Test-Path "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Wind
 $stillCbsReboot = Test-Path "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending"
 
 if (-not $stillWuReboot -and -not $stillCbsReboot) {
+    $curVerStr = if ($hwProfile) { "$($hwProfile.OS.ReleaseFamily) (Build $($hwProfile.OS.FullBuild))" } else { "actual" }
     Write-Host "`n>>> [EXITO TOTAL] La actualizacion pendiente ha sido purgada con exito." -ForegroundColor Green
-    Write-Host ">>> El equipo puede reiniciarse de manera segura sin aplicar la version 26H2.`n" -ForegroundColor Green
+    Write-Host ">>> El equipo puede reiniciarse de manera segura manteniendo la version $curVerStr.`n" -ForegroundColor Green
 } else {
     Write-Warning "Algunas banderas de reinicio persisten en el sistema (WU: $stillWuReboot, CBS: $stillCbsReboot)."
 }

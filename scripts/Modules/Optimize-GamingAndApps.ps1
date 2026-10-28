@@ -87,6 +87,18 @@ foreach ($dir in $searchDirs) {
     }
 }
 
+foreach ($dir in $searchDirs) {
+    $hwPath = Join-Path $dir "Hardware-Engine.ps1"
+    if (Test-Path $hwPath) {
+        try {
+            . $hwPath
+        } catch {
+            Write-Warning "No se pudo cargar Hardware-Engine: $($_.Exception.Message)"
+        }
+        break
+    }
+}
+
 if (-not $uiLoaded) {
     function Show-UnifiedBanner { param($Title,$Subtitle,[switch]$ShowSystemInfo,[switch]$NoClear) Write-Host "`n=== $Title ($Subtitle) ===`n" -ForegroundColor Cyan }
     function Write-StepHeader   { param($StepNumber,$TotalSteps,$Message) Write-Host "`n>>> [$StepNumber/$TotalSteps] $Message" -ForegroundColor Cyan }
@@ -99,6 +111,24 @@ if (-not $uiLoaded) {
 }
 
 Show-UnifiedBanner -Title "romanOS OPTIMIZADOR DE JUEGOS Y APPS" -Subtitle "Afinamiento de VRAM, Electron y Subsistema Grafico" -ShowSystemInfo
+
+$hw = if (Get-Command Get-SystemHardwareProfile -ErrorAction SilentlyContinue) {
+    try {
+        Get-SystemHardwareProfile
+    } catch {
+        Write-Warning "[Optimize-GamingAndApps] Error al consultar perfil de hardware: $($_.Exception.Message)"
+        $null
+    }
+} else { $null }
+
+if ($hw) {
+    $gpuDesc = if ($hw.GPU -and $hw.GPU.GpuSummary) { $hw.GPU.GpuSummary } else { "GPU Estandar" }
+    $gpuType = if ($hw.GPU -and $hw.GPU.HasDedicatedGpu) { "dGPU Dedicada" } else { "APU / Memoria Compartida" }
+    Write-Host "  Subsistema Grafico : $gpuDesc ($gpuType)" -ForegroundColor Gray
+    if ($hw.OS) {
+        Write-Host "  Sistema Operativo  : $($hw.OS.Caption) $($hw.OS.ReleaseFamily) (Build $($hw.OS.FullBuild))" -ForegroundColor Gray
+    }
+}
 
 $stats = @{
     SteamTweaked    = $false
@@ -304,9 +334,11 @@ Write-StepHeader -StepNumber 3 -TotalSteps 5 -Message "Purga Transaccional de Ca
 $shaderDirs = @(
     (Join-Path $env:LOCALAPPDATA "AMD\DxCache"),
     (Join-Path $env:LOCALAPPDATA "AMD\GLCache"),
+    (Join-Path $env:LOCALAPPDATA "AMD\VkCache"),
     (Join-Path $env:LOCALAPPDATA "D3DSCache"),
     (Join-Path $env:LOCALAPPDATA "NVIDIA\DXCache"),
     (Join-Path $env:LOCALAPPDATA "NVIDIA\GLCache"),
+    (Join-Path $env:LOCALAPPDATA "NVIDIA\VkCache"),
     (Join-Path $env:LOCALAPPDATA "NVIDIA Corporation\NV_Cache"),
     (Join-Path $env:LOCALAPPDATA "Intel\ShaderCache"),
     (Join-Path $env:LOCALAPPDATA "Intel\DXCache"),

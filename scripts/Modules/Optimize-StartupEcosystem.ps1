@@ -66,6 +66,11 @@ if (Test-Path $policyEnginePath) {
     Write-Warning "[WARN] No se localizó Policy-Engine.ps1 en '$coreDir'. Usando definiciones de respaldo en memoria."
 }
 
+$hwEnginePath = Join-Path $coreDir "Hardware-Engine.ps1"
+if (Test-Path $hwEnginePath) {
+    try { . $hwEnginePath } catch { Write-Warning "[WARN] No se pudo cargar Hardware-Engine.ps1: $($_.Exception.Message)" }
+}
+
 if ([string]::IsNullOrWhiteSpace($LogDir)) {
     $LogDir = Join-Path $scriptDir "..\..\Log"
     if (-not (Test-Path $LogDir)) {
@@ -110,6 +115,31 @@ function Get-StartupEcosystemAudit {
     param()
 
     Write-StartupLog "Iniciando auditoría forense del ecosistema de inicio y servicios..." "INFO" Cyan
+
+    $hw = if (Get-Command Get-SystemHardwareProfile -ErrorAction SilentlyContinue) {
+        try {
+            Get-SystemHardwareProfile
+        } catch {
+            Write-StartupLog "No se pudo consultar perfil de hardware: $($_.Exception.Message)" "WARN" Yellow
+            $null
+        }
+    } else { $null }
+
+    if ($hw) {
+        if ($hw.OS) {
+            Write-StartupLog "  Sistema Operativo  : $($hw.OS.Caption) $($hw.OS.ReleaseFamily) (Build $($hw.OS.FullBuild))" "INFO" Gray
+        }
+        if ($hw.Peripherals) {
+            $pList = @()
+            if ($hw.Peripherals.HasBluetooth) { $pList += "Bluetooth" }
+            if ($hw.Peripherals.HasPrinters) { $pList += "Impresoras" }
+            if ($hw.Peripherals.HasWebcam) { $pList += "Webcam" }
+            if ($hw.Peripherals.HasBiometrics) { $pList += "Biometria" }
+            if ($hw.Peripherals.HasUsbAudio) { $pList += "USB Audio DAC" }
+            $pSummary = if ($pList.Count -gt 0) { $pList -join ", " } else { "Ninguno critico" }
+            Write-StartupLog "  Perifericos PnP    : $pSummary" "INFO" Gray
+        }
+    }
 
     $demandDefs = if (Get-Command Get-RomanOSDemandServices -ErrorAction SilentlyContinue) {
         Get-RomanOSDemandServices
@@ -273,7 +303,28 @@ function Invoke-StartupEcosystemOptimization {
             @()
         }
 
+        $hwOpt = if (Get-Command Get-SystemHardwareProfile -ErrorAction SilentlyContinue) {
+            try {
+                Get-SystemHardwareProfile
+            } catch {
+                Write-StartupLog "No se pudo consultar perfil de hardware: $($_.Exception.Message)" "WARN" Yellow
+                $null
+            }
+        } else { $null }
+
         foreach ($def in $demandDefs) {
+            # Guardias de Hardware
+            if ($hwOpt -and $hwOpt.Peripherals) {
+                if ($def.Name -eq 'Spooler' -and $hwOpt.Peripherals.HasPrinters) {
+                    Write-StartupLog "  [GUARDIA HARDWARE] Spooler preservado en Automatico (Impresoras fisicas detectadas)." "INFO" Yellow
+                    continue
+                }
+                if ($def.Name -match '^bth' -and $hwOpt.Peripherals.HasBluetooth) {
+                    Write-StartupLog "  [GUARDIA HARDWARE] $($def.Name) preservado (Dispositivo Bluetooth detectado)." "INFO" Yellow
+                    continue
+                }
+            }
+
             $svc = Get-Service -Name $def.Name -ErrorAction SilentlyContinue
             if ($svc) {
                 if ($PSCmdlet.ShouldProcess($def.Name, "Configurar servicio en tipo de inicio Manual (Demand)")) {

@@ -72,6 +72,20 @@ if (-not $Quiet) {
     Write-DriverLog "Destino: $DestinationPath" "White"
 }
 
+$hwEngineCandidates = @(
+    (Join-Path (Split-Path $PSScriptRoot -Parent) "Core\Hardware-Engine.ps1"),
+    (Join-Path $PSScriptRoot "..\Core\Hardware-Engine.ps1"),
+    "$env:WINDIR\Setup\Scripts\Core\Hardware-Engine.ps1"
+)
+foreach ($hwPath in $hwEngineCandidates) {
+    if (Test-Path $hwPath) { . $hwPath; break }
+}
+$hwProfile = if (Get-Command "Get-SystemHardwareProfile" -ErrorAction SilentlyContinue) { Get-SystemHardwareProfile } else { $null }
+if ($hwProfile -and -not $Quiet) {
+    Write-DriverLog "Contexto SO      : $($hwProfile.OS.EditionID) $($hwProfile.OS.ReleaseFamily) (Build $($hwProfile.OS.FullBuild))" "Cyan"
+    Write-DriverLog "Contexto Hardware: $($hwProfile.CPU.Name) | GPU: $($hwProfile.GPU.GpuSummary)" "Gray"
+}
+
 if ($PSCmdlet.ShouldProcess($DestinationPath, "Exportar controladores de terceros activos")) {
     $exportedCount = 0
     $exportMethod = "Export-WindowsDriver"
@@ -128,6 +142,9 @@ if ($PSCmdlet.ShouldProcess($DestinationPath, "Exportar controladores de tercero
             $manifestOutput = [PSCustomObject]@{
                 Timestamp       = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
                 ComputerName    = $env:COMPUTERNAME
+                OSVersion       = if ($hwProfile) { "$($hwProfile.OS.EditionID) $($hwProfile.OS.ReleaseFamily) ($($hwProfile.OS.FullBuild))" } else { "Windows 11" }
+                CPU             = if ($hwProfile) { $hwProfile.CPU.Name } else { "Unknown" }
+                GPU             = if ($hwProfile) { $hwProfile.GPU.GpuSummary } else { "Unknown" }
                 ExportMethod    = $exportMethod
                 TotalDrivers    = $exportedCount
                 Drivers         = $manifestData
