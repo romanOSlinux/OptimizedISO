@@ -708,11 +708,19 @@ try {
             Write-Host "  * Interfaz Activa: $($cfg.InterfaceAlias)" -ForegroundColor Cyan
             Write-Host "    - IP Address: $($cfg.IPv4Address.IPAddress)" -ForegroundColor Gray
             Write-Host "    - Puerta de Enlace: $($cfg.IPv4DefaultGateway.NextHop)" -ForegroundColor Gray
-            $dnsServers = if ($cfg.DNSServer) {
-                $cfg.DNSServer | ForEach-Object { 
-                    if ($_.ServerAddress) { $_.ServerAddress } else { $_.ToString() } 
+            $dnsList = [System.Collections.Generic.List[string]]::new()
+            if ($cfg.DNSServer) {
+                foreach ($ds in $cfg.DNSServer) {
+                    if ($ds.ServerAddresses) {
+                        foreach ($addr in $ds.ServerAddresses) {
+                            if (-not [string]::IsNullOrWhiteSpace($addr)) { $dnsList.Add($addr) }
+                        }
+                    } elseif ($ds.ServerAddress) {
+                        $dnsList.Add($ds.ServerAddress)
+                    }
                 }
-            } else { @() }
+            }
+            $dnsServers = if ($dnsList.Count -gt 0) { @($dnsList) } else { @("No configurado") }
             Write-Host "    - Servidores DNS: $($dnsServers -join ', ')" -ForegroundColor Gray
         }
     }
@@ -864,38 +872,153 @@ try {
                         }
                     }
                     'NetAdapter_Enable' {
-                        if ($adapters) { foreach ($a in $adapters) { Invoke-Expression "$($tweak.Command) -Name '$($a.Name)' -ErrorAction SilentlyContinue" } }
+                        $actionResult = 'Aplicado'
+                        $actionDetails = $tweak.Description
+                        if ($adapters) {
+                            $appliedCount = 0
+                            $supportedCount = 0
+                            foreach ($a in $adapters) {
+                                $isWifi = ($a.PhysicalMediaType -match '802.11' -or $a.MediaType -match '802.11')
+                                if ($isWifi -and $tweak.Command -match 'Rss') {
+                                    continue
+                                }
+                                if ($tweak.Command -eq 'Enable-NetAdapterRss') {
+                                    $rss = Get-NetAdapterRss -Name $a.Name -ErrorAction SilentlyContinue
+                                    if (-not $rss) {
+                                        # Adaptador sin soporte CIM RSS
+                                        continue
+                                    }
+                                    if ($rss.Enabled) {
+                                        $supportedCount++
+                                        $appliedCount++
+                                        continue
+                                    }
+                                }
+                                $supportedCount++
+                                try {
+                                    Invoke-Expression "$($tweak.Command) -Name '$($a.Name)' -ErrorAction Stop"
+                                    $appliedCount++
+                                } catch {
+                                    Write-LogEntry -Level "DEBUG" -Message "Comando $($tweak.Command) en $($a.Name): $($_.Exception.Message)"
+                                }
+                            }
+                            if ($supportedCount -eq 0) {
+                                $actionResult = 'Omitido'
+                                $actionDetails = "No soportado por hardware (*$($tweak.Command) no publicitado)."
+                            } elseif ($appliedCount -eq 0) {
+                                throw "No se pudo habilitar $($tweak.Name) en los adaptadores compatibles."
+                            }
+                        }
                     }
                     'NetAdapter_Disable' {
-                        if ($adapters) { foreach ($a in $adapters) { Invoke-Expression "$($tweak.Command) -Name '$($a.Name)' -ErrorAction Stop" } }
+                        $actionResult = 'Aplicado'
+                        $actionDetails = $tweak.Description
+                        if ($adapters) {
+                            $appliedCount = 0
+                            $supportedCount = 0
+                            foreach ($a in $adapters) {
+                                $isWifi = ($a.PhysicalMediaType -match '802.11' -or $a.MediaType -match '802.11')
+                                if ($isWifi -and ($tweak.Command -match 'Lso|Rsc')) {
+                                    # LSO y RSC son funciones exclusivas de controladores cableados 802.3
+                                    continue
+                                }
+                                $supportedCount++
+                                # Comprobar si ya se encuentra deshabilitado (ej. LSO o RSC)
+                                if ($tweak.Command -eq 'Disable-NetAdapterLso') {
+                                    $lso = Get-NetAdapterLso -Name $a.Name -ErrorAction SilentlyContinue
+                                    if ($lso -and ($lso.IPv4Enabled -eq $false -and $lso.IPv6Enabled -eq $false)) {
+                                        $appliedCount++
+                                        continue
+                                    }
+                                }
+                                if ($tweak.Command -eq 'Disable-NetAdapterRsc') {
+                                    $rsc = Get-NetAdapterRsc -Name $a.Name -ErrorAction SilentlyContinue
+                                    if (-not $rsc) {
+                                        continue
+                                    }
+                                    if ($rsc.IPv4Enabled -eq $false -and $rsc.IPv6Enabled -eq $false) {
+                                        $appliedCount++
+                                        continue
+                                    }
+                                }
+                                try {
+                                    Invoke-Expression "$($tweak.Command) -Name '$($a.Name)' -ErrorAction Stop"
+                                    $appliedCount++
+                                } catch {
+                                    Write-LogEntry -Level "DEBUG" -Message "Comando $($tweak.Command) en $($a.Name): $($_.Exception.Message)"
+                                }
+                            }
+                            if ($supportedCount -eq 0) {
+                                $actionResult = 'Omitido'
+                                $actionDetails = "FunciÃ³n no aplicable a los adaptadores presentes (*$($tweak.Command))."
+                            } elseif ($appliedCount -eq 0) {
+                                throw "No se pudo deshabilitar $($tweak.Name) en los adaptadores compatibles."
+                            }
+                        }
                     }
                     'NetAdapter_AdvancedProp' {
+                        $actionResult = 'Aplicado'
+                        $actionDetails = $tweak.Description
                         if ($adapters) {
+                            $supportedCount = 0
+                            $appliedCount = 0
+                            
                             foreach ($a in $adapters) {
-                                try {
-                                    Set-NetAdapterAdvancedProperty -Name $a.Name -RegistryKeyword $tweak.RegistryKeyword -RegistryValue $tweak.RegistryValue -ErrorAction Stop | Out-Null
-                                } catch {
-                                    $prop = Get-NetAdapterAdvancedProperty -Name $a.Name -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -match $tweak.DisplayMatch }
-                                    if ($prop) {
-                                        $applied = $false
-                                        $isEnabling = ($tweak.DisplayValue -match '^(Enabled|Activado|Habilitado|1)$' -or $tweak.RegistryValue -eq '1')
-                                        $candidateValues = if ($isEnabling) {
-                                            @($tweak.DisplayValue, 'Habilitado', 'Activado', 'Enabled', '1')
-                                        } else {
-                                            @($tweak.DisplayValue, 'Desactivado', 'Deshabilitado', 'Disabled', '0')
-                                        }
-                                        foreach ($cv in $candidateValues) {
-                                            try {
-                                                Set-NetAdapterAdvancedProperty -Name $a.Name -DisplayName $prop.DisplayName -DisplayValue $cv -ErrorAction Stop | Out-Null
-                                                $applied = $true
-                                                break
-                                            } catch {
-                                                Write-LogEntry -Level "DEBUG" -Message "Valor '$cv' no aceptado por $($prop.DisplayName) en $($a.Name): $($_.Exception.Message)"
-                                            }
-                                        }
-                                        if (-not $applied) { throw }
-                                    } else { throw }
+                                # Buscar si el adaptador soporta la propiedad avanzada
+                                $prop = Get-NetAdapterAdvancedProperty -Name $a.Name -ErrorAction SilentlyContinue | Where-Object {
+                                    ($tweak.RegistryKeyword -and $_.RegistryKeyword -eq $tweak.RegistryKeyword) -or
+                                    ($tweak.DisplayMatch -and $_.DisplayName -match $tweak.DisplayMatch)
                                 }
+                                
+                                if (-not $prop) {
+                                    # Este adaptador no publicita esta clave
+                                    continue
+                                }
+                                
+                                $supportedCount++
+                                
+                                # Comprobar si ya estÃ¡ en el valor objetivo
+                                $currentRegVals = @($prop.RegistryValue)
+                                if ($currentRegVals -contains $tweak.RegistryValue -or $prop.DisplayValue -eq $tweak.DisplayValue) {
+                                    $appliedCount++
+                                    continue
+                                }
+                                
+                                # Intentar aplicar por RegistryKeyword
+                                $appliedThis = $false
+                                try {
+                                    Set-NetAdapterAdvancedProperty -Name $a.Name -RegistryKeyword $prop.RegistryKeyword -RegistryValue $tweak.RegistryValue -ErrorAction Stop | Out-Null
+                                    $appliedThis = $true
+                                } catch {
+                                    # Fallback a DisplayValue
+                                    $candidateValues = if ($tweak.DisplayValue -match '^(Enabled|Activado|Habilitado|1)$' -or $tweak.RegistryValue -eq '1') {
+                                        @($tweak.DisplayValue, 'Habilitado', 'Activado', 'Enabled', '1')
+                                    } else {
+                                        @($tweak.DisplayValue, 'Desactivado', 'Deshabilitado', 'Disabled', '0')
+                                    }
+                                    foreach ($cv in $candidateValues) {
+                                        try {
+                                            Set-NetAdapterAdvancedProperty -Name $a.Name -DisplayName $prop.DisplayName -DisplayValue $cv -ErrorAction Stop | Out-Null
+                                            $appliedThis = $true
+                                            break
+                                        } catch {
+                                            Write-LogEntry -Level "DEBUG" -Message "Valor '$cv' no aceptado por $($prop.DisplayName) en $($a.Name): $($_.Exception.Message)"
+                                        }
+                                    }
+                                }
+                                if ($appliedThis) {
+                                    $appliedCount++
+                                }
+                            }
+                            
+                            if ($supportedCount -eq 0) {
+                                # NingÃºn adaptador del sistema tiene esta propiedad (ej: *UdpRsc en NICs sin offload de hardware)
+                                $actionResult = 'Omitido'
+                                $actionDetails = "No soportado por hardware (*$($tweak.RegistryKeyword)). Se preserva configuraciÃ³n del controlador."
+                            } elseif ($appliedCount -eq 0) {
+                                throw "Fallo al aplicar $($tweak.Name) en los adaptadores compatibles."
+                            } else {
+                                $actionDetails = "$($tweak.Description) ($appliedCount/$supportedCount adaptadores configurados)"
                             }
                         }
                     }
@@ -916,8 +1039,13 @@ try {
                     }
                 }
                 
-                Add-SummaryRecord -TweakId $tweak.Id -Name $tweak.Name -Category $tweak.Category -Result 'Aplicado' -Details $tweak.Description
-                Write-Host "    $($tweak.Name) aplicado correctamente." -ForegroundColor Green
+                if ($actionResult -eq 'Omitido') {
+                    Add-SummaryRecord -TweakId $tweak.Id -Name $tweak.Name -Category $tweak.Category -Result 'Omitido' -Details $actionDetails
+                    Write-Host "    $($tweak.Name) no soportado por hardware (omitido)." -ForegroundColor Yellow
+                } else {
+                    Add-SummaryRecord -TweakId $tweak.Id -Name $tweak.Name -Category $tweak.Category -Result 'Aplicado' -Details $actionDetails
+                    Write-Host "    $($tweak.Name) aplicado correctamente." -ForegroundColor Green
+                }
             } catch {
                 Add-SummaryRecord -TweakId $tweak.Id -Name $tweak.Name -Category $tweak.Category -Result 'Fallo' -Details $_.Exception.Message
                 Write-Host "    ! Fallo al aplicar $($tweak.Name)." -ForegroundColor Yellow
