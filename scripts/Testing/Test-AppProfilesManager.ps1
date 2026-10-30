@@ -106,7 +106,7 @@ try {
     $catRaw = [System.IO.File]::ReadAllText($catalogPath, [System.Text.Encoding]::UTF8)
     $catObj = ConvertFrom-Json -InputObject $catRaw
 } catch {
-    # Fail visible
+    Write-Warning "[Test-AppProfilesManager] Error deserializando catalogo JSON: $($_.Exception.Message)"
 }
 
 Assert-Test -TestName "App-Profiles-Catalog.json es JSON valido y deserializable" `

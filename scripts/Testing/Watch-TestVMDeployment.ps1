@@ -169,7 +169,7 @@ while ($sw.Elapsed.TotalMinutes -lt $TimeoutMinutes -and -not $installationCompl
                 break
             }
         } catch {
-            # Esperando que el sistema invitado cargue los servicios de integración
+            Write-Verbose "[Watch-TestVMDeployment] Esperando servicios de integracion del invitado: $($_.Exception.Message)"
         }
     }
 

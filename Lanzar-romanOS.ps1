@@ -211,9 +211,9 @@ if ($executionMode -eq "Web-Remote-Bootstrap") {
             $dest = Join-Path $tempDir "$($mod.Sub)\$($mod.Name)"
             if (-not (Test-Path $dest) -or (Get-Item $dest).Length -eq 0) {
                 try {
-                    Invoke-WebRequest -Uri "$RepoUrl/scripts/$($mod.Sub)/$($mod.Name)" -OutFile $dest -UseBasicParsing -TimeoutSec 10 -ErrorAction SilentlyContinue
+                    Invoke-WebRequest -Uri "$RepoUrl/scripts/$($mod.Sub)/$($mod.Name)" -OutFile $dest -UseBasicParsing -TimeoutSec 10 -ErrorAction Stop
                 } catch {
-                    # Resolucion diferida on-demand al presionar el boton correspondiente
+                    Write-Verbose "[romanOS] Descarga diferida para $($mod.Name): $($_.Exception.Message)"
                 }
             }
         }
