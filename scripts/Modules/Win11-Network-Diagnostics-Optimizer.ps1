@@ -138,7 +138,7 @@ function Get-RomanOSActiveNetworkAdapters {
         if (-not $adapters) {
             $adapters = Get-NetAdapter -ErrorAction SilentlyContinue
         }
-        return ,@($adapters)
+        return @($adapters)
     } catch {
         Write-Warning "Fallo al enumerar adaptadores de red: $($_.Exception.Message)"
         return @()
@@ -403,7 +403,7 @@ function Get-RomanOSCurrentDns {
         }
     }
 
-    return ,$output.ToArray()
+    return @($output.ToArray())
 }
 
 # ============================================================

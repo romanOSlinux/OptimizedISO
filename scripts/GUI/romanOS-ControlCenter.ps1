@@ -1459,18 +1459,33 @@ function Update-ControlCenterDnsState {
             $active = $null
 
             if (Get-Command 'Get-RomanOSCurrentDns' -ErrorAction SilentlyContinue) {
-                $curr = @(Get-RomanOSCurrentDns)
+                $curr = @(Get-RomanOSCurrentDns | Where-Object { $_.Status -eq 'Up' })
+                if (-not $curr -or $curr.Count -eq 0) {
+                    $curr = @(Get-RomanOSCurrentDns)
+                }
                 if ($curr -and $curr.Count -gt 0) {
-                    $active = if ($defRoute) { $curr | Where-Object { $_.InterfaceIndex -eq $defRoute.InterfaceIndex } | Select-Object -First 1 } else { $null }
-                    if (-not $active) { $active = $curr | Where-Object { $_.Status -eq 'Up' } | Select-Object -First 1 }
-                    if (-not $active) { $active = $curr[0] }
+                    if ($curr.Count -gt 1) {
+                        $profiles = $curr | Select-Object -ExpandProperty DetectedProfile -Unique
+                        if ($profiles.Count -eq 1) {
+                            $aliases = ($curr | ForEach-Object { $_.InterfaceAlias }) -join ', '
+                            $serverStr = if ($curr[0].DnsServers) { $curr[0].DnsServers } else { "DHCP" }
+                            $lbl.Text = "$($curr[0].DetectedProfile) ($serverStr) en $aliases"
+                        } else {
+                            $parts = foreach ($c in $curr) {
+                                "$($c.InterfaceAlias): $($c.DetectedProfile)"
+                            }
+                            $lbl.Text = $parts -join " | "
+                        }
+                    } else {
+                        $active = $curr[0]
+                        $serverStr = if ($active.DnsServers) { $active.DnsServers } else { "DHCP / Sin asignar" }
+                        $lbl.Text = "$($active.DetectedProfile) ($serverStr) en $($active.InterfaceAlias)"
+                    }
+                    return
                 }
             }
 
-            if ($active) {
-                $serverStr = if ($active.DnsServers) { $active.DnsServers } else { "DHCP / Sin asignar" }
-                $lbl.Text = "$($active.DetectedProfile) ($serverStr) en $($active.InterfaceAlias)"
-            } else {
+            if ($false) {
                 # Fallback nativo directo mediante Get-NetAdapter y Get-DnsClientServerAddress
                 $natAdapters = @(Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' })
                 if ($natAdapters.Count -gt 0) {
@@ -2585,18 +2600,11 @@ function Invoke-ControlCenterSetDns {
     $applied = $false
     if (Get-Command 'Set-RomanOSDnsServer' -ErrorAction SilentlyContinue) {
         try {
-            $defRoute = Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue | Sort-Object RouteMetric | Select-Object -First 1
-            $targetAlias = if ($defRoute) {
-                $a = Get-NetAdapter -InterfaceIndex $defRoute.InterfaceIndex -ErrorAction SilentlyContinue
-                if ($a) { $a.Name } else { $null }
-            } else { $null }
-
             $params = @{
                 ProfileId = $ProfileId
                 EnableDoH = $EnableDoH
                 Quiet     = $true
             }
-            if ($targetAlias) { $params['InterfaceAlias'] = $targetAlias }
 
             $applied = Set-RomanOSDnsServer @params
             if ($applied) {
