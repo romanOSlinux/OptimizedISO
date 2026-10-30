@@ -188,3 +188,4 @@ PLAN-<NNNN>-<fecha>-<slug>.md
 
 
 
+| 0164 | [PLAN-0164-20261030-auditoria-holistica-funcional-y-decomisionamiento-scripts-basura.md](PLAN-0164-20261030-auditoria-holistica-funcional-y-decomisionamiento-scripts-basura.md) | 2026-10-30 | Auditoría Holística de Integridad y Clasificación de Scripts Basura / Redundantes | COMPLETADO |
