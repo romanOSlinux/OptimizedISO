@@ -845,6 +845,8 @@ try {
 
         foreach ($tweak in $selectedTweaks) {
             Write-Host "  - Procesando $($tweak.Name)..." -ForegroundColor Gray
+            $actionResult = 'Aplicado'
+            $actionDetails = if ($tweak.Description) { $tweak.Description } else { '' }
             try {
                 switch ($tweak.ActionType) {
                     'Netsh' {
