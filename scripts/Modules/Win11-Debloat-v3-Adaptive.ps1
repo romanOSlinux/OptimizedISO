@@ -1368,7 +1368,7 @@ $presentBloatware = $bloatwareList | Where-Object {
 }
 
 if ($presentBloatware.Count -eq 0) {
-    Write-Host "  [✓] Sistema limpio: No se detectaron paquetes bloatware activos (ya eliminados por la ISO o desinstalados previamente)." -ForegroundColor Green
+    Write-Host "  [OK] Sistema limpio: No se detectaron paquetes bloatware activos (ya eliminados por la ISO o desinstalados previamente)." -ForegroundColor Green
 } else {
     Write-Host "  Detectadas $($presentBloatware.Count) aplicaciones residuales para evaluar." -ForegroundColor Yellow
 
@@ -1465,7 +1465,7 @@ $presentWin32 = @($win32List | Where-Object {
 })
 
 if ($presentWin32.Count -eq 0) {
-    Write-Host "  [✓] No se detectaron aplicaciones Win32 innecesarias activas (OneDrive, Teams y Skype ya ausentes)." -ForegroundColor Green
+    Write-Host "  [OK] No se detectaron aplicaciones Win32 innecesarias activas (OneDrive, Teams y Skype ya ausentes)." -ForegroundColor Green
 } else {
     $selectedWin32 = $null
     if (-not $Unattended) {
@@ -1584,7 +1584,7 @@ if ($presentWin32.Count -eq 0) {
             Set-ItemProperty -Path $cp -Name "System.IsPinnedToNameSpaceTree" -Value 0 -Type DWord -Force -ErrorAction SilentlyContinue
         }
 
-        Write-Host "    [✓] Microsoft OneDrive purgado y deshabilitado por completo." -ForegroundColor Green
+        Write-Host "    [OK] Microsoft OneDrive purgado y deshabilitado por completo." -ForegroundColor Green
     }
 
     if ($selectedWin32) {
@@ -1633,10 +1633,8 @@ if ($applyDark) {
         Set-ItemProperty 'HKCU:\Control Panel\Desktop' -Name WallpaperStyle -Value 10
         Set-ItemProperty 'HKCU:\Control Panel\Desktop' -Name TileWallpaper  -Value 0
         if (-not ('WpApply' -as [type])) {
-            Add-Type @"
-using System.Runtime.InteropServices;
-public class WpApply { [DllImport("user32.dll", SetLastError=true, CharSet=CharSet.Auto)] public static extern bool SystemParametersInfo(int a,int b,string c,int d); }
-"@
+            $wpApplySrc = 'using System.Runtime.InteropServices; public class WpApply { [DllImport("user32.dll", SetLastError=true, CharSet=CharSet.Auto)] public static extern bool SystemParametersInfo(int a,int b,string c,int d); }'
+            Add-Type -TypeDefinition $wpApplySrc -ErrorAction SilentlyContinue
         }
         [WpApply]::SystemParametersInfo(20, 0, $darkWall, 3) | Out-Null
         Write-Host "  - Dark wallpaper applied." -ForegroundColor Green
@@ -1770,7 +1768,7 @@ $activeServices = @($servicesList | Where-Object {
 })
 
 if ($activeServices.Count -eq 0) {
-    Write-Host "  [✓] Todos los servicios innecesarios ya se encuentran deshabilitados (pre-optimizados por la ISO)." -ForegroundColor Green
+    Write-Host "  [OK] Todos los servicios innecesarios ya se encuentran deshabilitados (pre-optimizados por la ISO)." -ForegroundColor Green
     $selectedServices = $null
 } else {
     Write-Host "  Detectados $($activeServices.Count) servicios activos para evaluar." -ForegroundColor Yellow

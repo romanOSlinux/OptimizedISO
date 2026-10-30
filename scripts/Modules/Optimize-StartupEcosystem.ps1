@@ -460,7 +460,7 @@ function Invoke-StartupEcosystemOptimization {
         }
     }
 
-    Write-StartupLog "`n[✓] Proceso de gobernanza de inicio finalizado exitosamente." "INFO" Green
+    Write-StartupLog "`n[OK] Proceso de gobernanza de inicio finalizado exitosamente." "INFO" Green
 }
 
 # -----------------------------------------------------------------------------
@@ -565,7 +565,7 @@ function Restore-StartupEcosystemDefaults {
         }
     }
 
-    Write-StartupLog "`n[✓] Restauración completada." "INFO" Green
+    Write-StartupLog "`n[OK] Restauración completada." "INFO" Green
 }
 
 # -----------------------------------------------------------------------------

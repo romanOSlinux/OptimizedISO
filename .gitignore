@@ -1,4 +1,4 @@
-# Archivos de Imagen y Virtualización
+﻿# Archivos de Imagen y Virtualización
 *.iso
 *.wim
 *.esd
@@ -44,6 +44,8 @@ pruebadeblot/
 # Exclusiones de descargas pesadas de módulos
 /Updates/
 /Drivers/
+scripts/Drivers/Storage/
+scripts/Drivers/Network/
 /Runtimes/
 Runtimes/
 **/Runtimes/
