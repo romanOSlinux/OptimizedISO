@@ -86,3 +86,27 @@ Los siguientes componentes constituyen el núcleo activo, moderno y soberano del
    - `Switch-GameDevMode.ps1`, `Win11-Network-Diagnostics-Optimizer.ps1`, `Invoke-WindowsMaintenance.ps1`, `Win11-Debloat-v3-Adaptive.ps1`, `PostInstall-Diagnostics.ps1`, `Optimize-ProcessMemory.ps1`, `Optimize-GamingAndApps.ps1`, `Manage-SystemSnapshots.ps1`, `Invoke-WindowsSecurityHardening.ps1`, `Invoke-LiveSandbox.ps1`, `Trace-SystemLatency.ps1`, `Deploy-AppProfiles.ps1`, `Desktop-Helpers.ps1`.
 5. **Arnés de Calidad y Pruebas (`scripts/Testing/`):**
    - `Invoke-RomanOSHarness.ps1` y las suites de certificación multi-hardware y ciberseguridad Ring-0.
+
+
+---
+
+## 5. Ejecución de la Purga y Certificación Final
+
+Con la autorización explícita del usuario, se ejecutó la purga física y consolidación en Git:
+
+1. **Scripts Eliminados de Git (`git rm`):**
+   - `scripts/Aplicar-Hotfix-Menus.cmd`: Residuo de hotfix temporal de menús contextuales.
+   - `scripts/Lanzar-romanOS-ControlCenter.cmd`: Lanzador duplicado en la raíz de `scripts/`.
+   - `scripts/Host-Tools/Lanzar-y-Guardar-Preset.cmd`: Lanzador redundante superado por `Lanzar-Builder-Con-Preset.cmd`.
+   - `scripts/Desktop-Helpers/romanOS-Helpers-Menu.ps1`: Menú CLI textual superado por Control Center.
+   - `scripts/Desktop-Helpers/romanOS-Helpers-Menu.cmd`: Lanzador del menú CLI de helpers.
+
+2. **Scripts Consolidados con Shim Seguro (Chesterton's Fence):**
+   - `scripts/Modules/Auditar-Instalacion.cmd`: Reemplazado por un shim seguro de 3 líneas que redirige a `PostInstall-Diagnostics.cmd`, garantizando que los accesos directos creados en el escritorio de la ISO durante `SetupComplete.cmd` continúen funcionando sin duplicar código.
+
+3. **Sincronización en Cascada de Pruebas Unitarias:**
+   - `scripts/Testing/Test-DesktopHelpers.ps1`: Saneado para verificar exclusivamente los 7 conmutadores activos y operativos. Resultado: **75 de 75 pruebas aprobadas (100% PASS)**.
+
+4. **Certificación del Arnés Repo-Wide:**
+   - `scripts/Testing/Invoke-RomanOSHarness.ps1`: Ejecutado en frío contra Windows PowerShell 5.1 nativo.
+   - **Resultado: 14 de 14 pruebas aprobadas (100% PASS, ExitCode 0)**.

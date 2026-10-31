@@ -77,8 +77,7 @@ $helperNames = @(
     "Toggle-Printing",
     "Toggle-FileSharing",
     "Toggle-VBS-CoreIsolation",
-    "Toggle-Recall",
-    "romanOS-Helpers-Menu"
+    "Toggle-Recall"
 )
 
 foreach ($name in $helperNames) {
@@ -179,7 +178,6 @@ $ps51 = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
 if (-not (Test-Path $ps51)) { $ps51 = "powershell.exe" }
 
 foreach ($name in $helperNames) {
-    if ($name -eq "romanOS-Helpers-Menu") { continue }
     $targetPs1 = Join-Path $helpersDir "$name.ps1"
     
     $proc = Start-Process -FilePath $ps51 -ArgumentList "-STA -NoProfile -ExecutionPolicy Bypass -Command `"& '$targetPs1' -Action Enable -WhatIf`"" -Wait -PassThru -NoNewWindow
