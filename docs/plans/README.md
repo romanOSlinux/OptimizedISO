@@ -189,4 +189,4 @@ PLAN-<NNNN>-<fecha>-<slug>.md
 
 
 | 0164 | [PLAN-0164-20261030-auditoria-holistica-funcional-y-decomisionamiento-scripts-basura.md](PLAN-0164-20261030-auditoria-holistica-funcional-y-decomisionamiento-scripts-basura.md) | 2026-10-30 | Auditoría Holística de Integridad y Clasificación de Scripts Basura / Redundantes | COMPLETADO |
-| 0165 | [PLAN-0165-20261030-marco-verificacion-avanzada-segura-y-pruebas-guiadas.md](PLAN-0165-20261030-marco-verificacion-avanzada-segura-y-pruebas-guiadas.md) | 2026-10-30 | Marco de Verificación Avanzada, Segura y Protocolo de Pruebas Guiadas por Subsistemas | EN PROGRESO |
+| 0165 | [PLAN-0165-20261030-plan-maestro-integral-optimizacion-iso-y-ecosistema.md](PLAN-0165-20261030-plan-maestro-integral-optimizacion-iso-y-ecosistema.md) | 2026-10-30 | Plan Maestro Integral de Ingeniería y Verificación E2E de OptimizedISO | PENDIENTE |
