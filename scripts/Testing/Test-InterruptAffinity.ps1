@@ -131,13 +131,13 @@ Assert-Test -Title "Modo simulado -WhatIf en -Action Optimize ejecuta limpiament
     -Condition $optimizeOk `
     -Details "Optimize WhatIf exitoso"
 
-# Integracion en Toolkit
-$toolkitPath = Join-Path $repoRoot "scripts\Modules\romanOS-Toolkit.ps1"
-$toolkitContent = if (Test-Path $toolkitPath) { Get-Content $toolkitPath -Raw } else { "" }
-$hasToolkitAffinity = ($toolkitContent -match "Invoke-InterruptAffinityModule" -and $toolkitContent -match "Optimize-InterruptAffinity")
-Assert-Test -Title "Integracion y paridad en romanOS-Toolkit.ps1 (CLI y QuickAction 23)" `
-    -Condition $hasToolkitAffinity `
-    -Details "Toolkit Integration: $hasToolkitAffinity"
+# Integracion en Lanzar-romanOS (Bootstrapper Universal)
+$launcherPath = Join-Path $repoRoot "Lanzar-romanOS.ps1"
+$launcherContent = if (Test-Path $launcherPath) { Get-Content $launcherPath -Raw } else { "" }
+$hasLauncherAffinity = ($launcherContent -match "Optimize-InterruptAffinity\.ps1")
+Assert-Test -Title "Integracion y paridad en Lanzar-romanOS.ps1 (Manifiesto Universal)" `
+    -Condition $hasLauncherAffinity `
+    -Details "Launcher Integration: $hasLauncherAffinity"
 
 # Integracion en Control Center
 $ccPath = Join-Path $repoRoot "scripts\GUI\romanOS-ControlCenter.ps1"

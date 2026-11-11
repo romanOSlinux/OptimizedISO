@@ -360,10 +360,10 @@ function Set-CalibratedEnergyProfile {
         # Des-estacionar núcleos (Core Unparking) en AC
         try {
             # Subgrupo Procesador (54533251-82be-4824-96c1-47b60b740d00)
-            # Min Cores (0cc0ba11-302a-4307-ac84-2916ced570f4) -> 100%
-            # Max Cores (ea062031-0e34-4ff1-9b6d-eb10593ac08f) -> 100%
-            & powercfg /setacvalueindex scheme_current 54533251-82be-4824-96c1-47b60b740d00 0cc0ba11-302a-4307-ac84-2916ced570f4 100
-            & powercfg /setacvalueindex scheme_current 54533251-82be-4824-96c1-47b60b740d00 ea062031-0e34-4ff1-9b6d-eb10593ac08f 100
+            # Min Cores (0cc5b647-c1df-4637-891a-dec35c318583 / CPMINCORES) -> 100%
+            # Max Cores (ea062031-0e34-4ff1-9b6d-eb1059334028 / CPMAXCORES) -> 100%
+            & powercfg /setacvalueindex scheme_current 54533251-82be-4824-96c1-47b60b740d00 0cc5b647-c1df-4637-891a-dec35c318583 100
+            & powercfg /setacvalueindex scheme_current 54533251-82be-4824-96c1-47b60b740d00 ea062031-0e34-4ff1-9b6d-eb1059334028 100
             & powercfg /setactive scheme_current
             Write-ThermalLog "[OK] Des-estacionamiento de nucleos (Core Unparking) configurado al 100% en corriente alterna." 'OK'
         } catch {

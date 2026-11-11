@@ -29,11 +29,6 @@ if exist "%~dp0Lanzar-romanOS.ps1" (
     exit /b %errorlevel%
 )
 
-if exist "%~dp0Lanzar-romanOS-ControlCenter.exe" (
-    start "" "%~dp0Lanzar-romanOS-ControlCenter.exe" %*
-    exit /b 0
-)
-
 if exist "%~dp0scripts\GUI\romanOS-ControlCenter.ps1" (
     powershell.exe -STA -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\GUI\romanOS-ControlCenter.ps1" %*
     exit /b %errorlevel%

@@ -21,7 +21,7 @@ param(
 )
 
 $ErrorActionPreference = 'Continue'
-$projectRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path; if ([string]::IsNullOrWhiteSpace($OutputPath)) { $OutputPath = Join-Path $projectRoot 'Auditoria-Ecosistema.html' }
+$projectRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path; if ([string]::IsNullOrWhiteSpace($OutputPath)) { $OutputPath = Join-Path $projectRoot 'docs\auditorias\Auditoria-Ecosistema.html' }
 
 Write-Host "==========================================================================" -ForegroundColor Cyan
 Write-Host " [romanOS] Orquestador de Cadena de Auditoría Integral del Ecosistema" -ForegroundColor Cyan

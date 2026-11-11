@@ -42,7 +42,6 @@ if (-not (Test-Path $projectRoot)) {
 
 $policyEnginePath = Join-Path $projectRoot "scripts\Core\Policy-Engine.ps1"
 $builderPath      = Join-Path $projectRoot "scripts\Builder\New-OptimizedWindowsISO-v2.ps1"
-$toolkitPath      = Join-Path $projectRoot "scripts\Modules\romanOS-Toolkit.ps1"
 $controlCenterPath = Join-Path $projectRoot "scripts\GUI\romanOS-ControlCenter.ps1"
 
 # -----------------------------------------------------------------------------
@@ -50,7 +49,7 @@ $controlCenterPath = Join-Path $projectRoot "scripts\GUI\romanOS-ControlCenter.p
 # -----------------------------------------------------------------------------
 Write-Host "`n--- 1. Auditoria de Codificacion (UTF-8 con BOM) y AST (PS 5.1) ---" -ForegroundColor Cyan
 
-$filesToCheck = @($policyEnginePath, $builderPath, $toolkitPath, $controlCenterPath)
+$filesToCheck = @($policyEnginePath, $builderPath, $controlCenterPath)
 foreach ($f in $filesToCheck) {
     $leaf = Split-Path $f -Leaf
     Assert-Condition "Archivo existe: $leaf" (Test-Path $f) "Ruta no encontrada: $f"
@@ -168,15 +167,9 @@ if (Test-Path $builderPath) {
 }
 
 # -----------------------------------------------------------------------------
-# 4. VALIDACIÓN DE PARIDAD EN TOOLKIT Y CONTROL CENTER
+# 4. VALIDACIÓN DE PARIDAD EN CONTROL CENTER
 # -----------------------------------------------------------------------------
-Write-Host "`n--- 4. Validacion de Paridad en romanOS-Toolkit y romanOS-ControlCenter ---" -ForegroundColor Cyan
-
-if (Test-Path $toolkitPath) {
-    $toolkitContent = [System.IO.File]::ReadAllText($toolkitPath)
-    Assert-Condition "Toolkit Maestro incluye Catalogo DISM en opciones de menu" ($toolkitContent -match 'Catalogo Canonico de Componentes Opcionales DISM')
-    Assert-Condition "Toolkit Maestro incluye Consolidacion ResetBase en opciones de menu" ($toolkitContent -match 'Consolidacion Profunda de WinSxS')
-}
+Write-Host "`n--- 4. Validacion de Paridad en romanOS-ControlCenter ---" -ForegroundColor Cyan
 
 if (Test-Path $controlCenterPath) {
     $ccContent = [System.IO.File]::ReadAllText($controlCenterPath)

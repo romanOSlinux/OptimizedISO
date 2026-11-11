@@ -912,27 +912,27 @@ Assert-True "PLAN-0022: Export-RomanOSUnattendCommands incluye DisableWebSearch"
 Assert-True "PLAN-0022: Export-RomanOSUnattendCommands devuelve NextOrder consecutivo" ($unattendExport.NextOrder -gt 20)
 
 # Paridad con PostInstall-Diagnostics.ps1
-$postDiagPath = Join-Path (Split-Path $PSScriptRoot -Parent) "PostInstall-Diagnostics.ps1"
+$postDiagPath = Join-Path (Split-Path $PSScriptRoot -Parent) "Modules\PostInstall-Diagnostics.ps1"
 $postDiagContent = Get-Content -Path $postDiagPath -Raw
-Assert-True "PLAN-0022: PostInstall-Diagnostics.ps1 carga Core/Policy-Engine.ps1" ($postDiagContent -match 'Policy-Engine\.ps1')
-Assert-True "PLAN-0022: PostInstall-Diagnostics.ps1 audita Get-RomanOSPolicies dinamicamente" ($postDiagContent -match 'Get-RomanOSPolicies')
-Assert-True "PLAN-0022: PostInstall-Diagnostics.ps1 audita paquete WebExperience especificamente" ($postDiagContent -match 'WebExperience')
-Assert-True "PLAN-0022: PostInstall-Diagnostics.ps1 incluye tabla HTML de Policy-Engine" ($postDiagContent -match 'Directivas Oficiales de Optimizacion \(Policy-Engine\)')
+Assert-True "PLAN-0022: PostInstall-Diagnostics.ps1 carga Core/Policy-Engine.ps1" ([bool]($postDiagContent -match 'Policy-Engine\.ps1'))
+Assert-True "PLAN-0022: PostInstall-Diagnostics.ps1 audita Get-RomanOSPolicies dinamicamente" ([bool]($postDiagContent -match 'Get-RomanOSPolicies'))
+Assert-True "PLAN-0022: PostInstall-Diagnostics.ps1 audita paquete WebExperience especificamente" ([bool]($postDiagContent -match 'WebExperience'))
+Assert-True "PLAN-0022: PostInstall-Diagnostics.ps1 incluye tabla HTML de Policy-Engine" ([bool]($postDiagContent -match 'Directivas Oficiales de Optimizacion \(Policy-Engine\)'))
 
-# Paridad con New-OptimizedWindowsISO-v2.ps1 y romanOS-Toolkit.ps1
+# Paridad con New-OptimizedWindowsISO-v2.ps1 y romanOS-ControlCenter.ps1
 Assert-True "PLAN-0022: v2 script carga Core/Policy-Engine.ps1" ([bool]($v2ScriptContent -match 'Policy-Engine\.ps1'))
 Assert-True "PLAN-0022: v2 script invoca Export-RomanOSUnattendCommands" ([bool]($v2ScriptContent -match 'Export-RomanOSUnattendCommands'))
 Assert-True "PLAN-0022: v2 script inyecta PostInstall-Diagnostics.ps1 desde archivo fisico" ([bool]($v2ScriptContent -match 'diagSourceCandidates'))
 
-# Busqueda del toolkit en Modules/ con fallback a Testing/
-$toolkitModulesDir = Join-Path (Split-Path $PSScriptRoot -Parent) "Modules"
-$toolkitPath = if (Test-Path (Join-Path $toolkitModulesDir "romanOS-Toolkit.ps1")) {
-    Join-Path $toolkitModulesDir "romanOS-Toolkit.ps1"
+# Busqueda de romanOS-ControlCenter.ps1 en GUI/ con fallback a Testing/
+$guiDirTest = Join-Path (Split-Path $PSScriptRoot -Parent) "GUI"
+$toolkitPath = if (Test-Path (Join-Path $guiDirTest "romanOS-ControlCenter.ps1")) {
+    Join-Path $guiDirTest "romanOS-ControlCenter.ps1"
 } else {
-    Join-Path $PSScriptRoot "romanOS-Toolkit.ps1"
+    Join-Path $PSScriptRoot "romanOS-ControlCenter.ps1"
 }
 $toolkitContent = if (Test-Path $toolkitPath -ErrorAction SilentlyContinue) { Get-Content -Path $toolkitPath -Raw } else { '' }
-Assert-True "PLAN-0022: romanOS-Toolkit.ps1 carga Core/Policy-Engine.ps1" ([bool]($toolkitContent -match 'Policy-Engine\.ps1'))
+Assert-True "PLAN-0022: romanOS-ControlCenter.ps1 carga Core/Policy-Engine.ps1" ([bool]($toolkitContent -match 'Policy-Engine\.ps1'))
 
 # Paridad de Gobernanza en .agents/AGENTS.md
 # El archivo .agents/AGENTS.md esta en la RAIZ del repositorio, dos niveles por encima de scripts\Testing\
@@ -979,7 +979,7 @@ $optimizeBrowsersContent = Get-Content -Path (Join-Path (Split-Path $PSScriptRoo
 if (-not $optimizeBrowsersContent) { $optimizeBrowsersContent = '' }
 Assert-True "PLAN-0026: Optimize-WebBrowsers.ps1 delega en Apply-RomanOSBrowserPolicies" ([bool]($optimizeBrowsersContent -match 'Apply-RomanOSBrowserPolicies'))
 Assert-True "PLAN-0026: Win11-Debloat-v3-Adaptive.ps1 delega Nagle en Win11-Network-Diagnostics-Optimizer.ps1" ([bool]($debloatContent -match 'Win11-Network-Diagnostics-Optimizer\.ps1 -NagleOnly'))
-Assert-True "PLAN-0026: romanOS-Toolkit.ps1 delega Shaders y TRIM en Invoke-WindowsMaintenance.ps1" ([bool]($toolkitContent -match 'Invoke-WindowsMaintenance\.ps1' -and $toolkitContent -match '-ShadersOnly' -and $toolkitContent -match '-TrimOnly'))
+Assert-True "PLAN-0026: romanOS-ControlCenter.ps1 delega Shaders y TRIM en Optimize-ProcessMemory.ps1" ([bool]($toolkitContent -match 'Optimize-ProcessMemory\.ps1' -and $toolkitContent -match '-ShadersOnly' -and $toolkitContent -match '-TrimOnly'))
 
 # PLAN-0027: Validaciones del Ecosistema Integral de Controladores (Drivers)
 Assert-True "PLAN-0027: Get-RomanOSDriverPolicies function registrada" ([bool](Get-Command Get-RomanOSDriverPolicies -ErrorAction SilentlyContinue))
@@ -1006,9 +1006,9 @@ Assert-FileExists "PLAN-0027: Clean-DriverStore.ps1 existe en disco" $cleanDrvSc
 $getDrvScript = Join-Path (Split-Path $PSScriptRoot -Parent) "Drivers\Get-CriticalDrivers.ps1"
 Assert-FileExists "PLAN-0027: Get-CriticalDrivers.ps1 existe en disco" $getDrvScript
 
-# Verificacion de integracion en Toolkit Maestro y Debloat
-Assert-True "PLAN-0027: romanOS-Toolkit.ps1 resuelve e incluye directorio Drivers" ($toolkitContent -match 'Drivers')
-Assert-True "PLAN-0027: romanOS-Toolkit.ps1 soporta modulo -Module Drivers" ($toolkitContent -match 'Invoke-DriversModule')
+# Verificacion de integracion en Control Center y Debloat
+Assert-True "PLAN-0027: romanOS-ControlCenter.ps1 resuelve e incluye directorio Drivers" ($toolkitContent -match 'Drivers')
+Assert-True "PLAN-0027: romanOS-ControlCenter.ps1 soporta gestion de Drivers (Clean-DriverStore / Backup-HardwareDrivers)" ($toolkitContent -match 'Clean-DriverStore\.ps1' -and $toolkitContent -match 'Backup-HardwareDrivers\.ps1')
 Assert-True "PLAN-0027: Win11-Debloat-v3-Adaptive.ps1 delega en Apply-RomanOSDriverPolicies" ($debloatContent -match 'Apply-RomanOSDriverPolicies')
 
 # PLAN-0029: Validaciones de Menús Contextuales Nativos, Tareas a Demanda y MMCSS SSOT
@@ -1033,7 +1033,7 @@ Assert-False "PLAN-0029: v2 script erradico schtasks efimero /sc ONCE /st 00:00"
 # PLAN-0031: Validaciones de Erradicacion de SubCommands en Comandos Ejecutables y Cascada Nativa
 Assert-True "PLAN-0031: Set-ShellVerb verifica PSBoundParameters para SubCommands" (([bool]($ctxMenuContent -match '\$PSBoundParameters\.ContainsKey\([''"]SubCommands[''"]\)')))
 Assert-True "PLAN-0031: Set-ShellVerb auto-sana purgando SubCommands en comandos hoja" (([bool]($ctxMenuContent -match 'Remove-ItemProperty.*SubCommands')))
-Assert-True "PLAN-0031: Lanzador de menus contextuales existe en scripts" ([bool](Test-Path (Join-Path (Split-Path $PSScriptRoot -Parent) "scripts\Aplicar-Hotfix-Menus.cmd") -or (Test-Path (Join-Path (Split-Path $PSScriptRoot -Parent) "scripts\Modules\Add-OptimizedContextMenus.cmd"))))
+Assert-True "PLAN-0031: Modulo de menus contextuales existe en scripts/Modules" ([bool](Test-Path (Join-Path (Split-Path $PSScriptRoot -Parent) "Modules\Add-OptimizedContextMenus.ps1")))
 Assert-True "PLAN-0031: 01_PowerMax incluye recuperacion/duplicacion automatica de GUID de energia" (([bool]($ctxMenuContent -match 'powercfg\s+-duplicatescheme\s+e9a42b02-d5df-448d-aa00-03f14749eb61')))
 
 
@@ -1124,7 +1124,7 @@ Assert-FileExists "PLAN-0033: Optimize-WebBrowsers.ps1 existe en disco" $optimiz
 Assert-False "PLAN-0033: Win11-Debloat-v3-Adaptive.ps1 ya no contiene Invoke-BrowserDebloat" ($debloatContent -match 'function Invoke-BrowserDebloat')
 Assert-False "PLAN-0033: Win11-Debloat-v3-Adaptive.ps1 ya no contiene parametro BrowsersOnly" ($debloatContent -match '\[switch\]\$BrowsersOnly')
 Assert-True "PLAN-0033: Win11-Debloat-v3-Adaptive.ps1 invoca a Optimize-WebBrowsers.ps1 en Seccion 16" ($debloatContent -match 'Optimize-WebBrowsers\.ps1')
-Assert-True "PLAN-0033: romanOS-Toolkit.ps1 invoca a Optimize-WebBrowsers.ps1" ($toolkitContent -match 'Optimize-WebBrowsers\.ps1')
+Assert-True "PLAN-0033: romanOS-ControlCenter.ps1 invoca a Optimize-WebBrowsers.ps1" ($toolkitContent -match 'Optimize-WebBrowsers\.ps1')
 
 # PLAN-0049: AutoLogon sin Contraseña y Credenciales Efímeras en OOBE
 Write-HarnessHeader2 "PLAN-0049: Validacion de Arquitectura de AutoLogon sin Contrasena en OOBE"
@@ -1169,11 +1169,11 @@ Assert-True "PLAN-0050: Builder inyecta Get-WindowsUpdates.ps1 en WIM" ([bool]($
 Assert-True "PLAN-0050: Builder garantiza submodulos de la suite en `$OEM`$" ([bool]($v2ScriptContent -match 'Garantizar Presencia de Submódulos del Toolkit Maestro en \$OEM\$' -or $v2ScriptContent -match 'suiteSubmodules'))
 Assert-True "PLAN-0050: Builder garantiza submodulos de la suite en WIM" ([bool]($v2ScriptContent -match 'Inyectar submódulos de la suite para soporte del Toolkit en WIM montado' -or $v2ScriptContent -match 'wimSubmDest'))
 
-# 4. Validar resiliencia y resolucion en romanOS-Toolkit.ps1
-$toolkitFreshContent = Get-Content -Path (Join-Path (Split-Path $PSScriptRoot -Parent) "Modules\romanOS-Toolkit.ps1") -Raw
-Assert-True "PLAN-0050: romanOS-Toolkit.ps1 expande searchDirs a Modules y Builder" ([bool]($toolkitFreshContent -match 'repoScriptsRoot' -and $toolkitFreshContent -match 'Builder'))
-Assert-True "PLAN-0050: romanOS-Toolkit.ps1 usa Resolve-ToolScript en acciones rapidas DNS" ([bool]($toolkitFreshContent -match 'Resolve-ToolScript "Win11-Network-Diagnostics-Optimizer\.ps1"'))
-Assert-True "PLAN-0050: romanOS-Toolkit.ps1 usa Resolve-ToolScript en acciones rapidas Mantenimiento" ([bool]($toolkitFreshContent -match 'Resolve-ToolScript "Invoke-WindowsMaintenance\.ps1"'))
+# 4. Validar resiliencia y resolucion en romanOS-ControlCenter.ps1
+$toolkitFreshContent = Get-Content -Path (Join-Path (Split-Path $PSScriptRoot -Parent) "GUI\romanOS-ControlCenter.ps1") -Raw
+Assert-True "PLAN-0050: romanOS-ControlCenter.ps1 expande directorios de busqueda a Modules y Drivers" ([bool]($toolkitFreshContent -match 'Modules' -and $toolkitFreshContent -match 'Drivers'))
+Assert-True "PLAN-0050: romanOS-ControlCenter.ps1 integra Win11-Network-Diagnostics-Optimizer.ps1" ([bool]($toolkitFreshContent -match 'Win11-Network-Diagnostics-Optimizer\.ps1'))
+Assert-True "PLAN-0050: romanOS-ControlCenter.ps1 integra Invoke-WindowsMaintenance.ps1" ([bool]($toolkitFreshContent -match 'Invoke-WindowsMaintenance\.ps1'))
 
 # 5. Validar existencia fisica de los scripts del ecosistema en el repositorio
 $driversDirDisk = Join-Path (Split-Path $PSScriptRoot -Parent) "Drivers"
@@ -1277,12 +1277,14 @@ $auditTokens = $null; $auditErrs = $null
 $auditAst = [System.Management.Automation.Language.Parser]::ParseFile($auditScriptCandidate, [ref]$auditTokens, [ref]$auditErrs)
 Assert-Equal "PLAN-0056: Audit-FreshInstallFootprint.ps1 no tiene errores de sintaxis AST" $auditErrs.Count 0
 
-# Validacion en romanOS-Toolkit.ps1
-$toolkitScript = Join-Path $modulesDir "romanOS-Toolkit.ps1"
-$toolkitContent56 = Get-Content $toolkitScript -Raw
-Assert-True "PLAN-0056: romanOS-Toolkit.ps1 acepta parámetro FootprintAudit en ValidateSet" ([bool]($toolkitContent56 -match 'FootprintAudit'))
-Assert-True "PLAN-0056: romanOS-Toolkit.ps1 declara funcion Invoke-FootprintAuditModule" ([bool]($toolkitContent56 -match 'function Invoke-FootprintAuditModule'))
-Assert-True "PLAN-0056: romanOS-Toolkit.ps1 incluye FootprintAudit en el menu interactivo" ([bool]($toolkitContent56 -match 'Auditoria Forense de Huella en Reposo'))
+# Validacion en romanOS-ControlCenter.ps1 y Lanzar-romanOS.ps1
+$ccScript56 = Join-Path (Split-Path $PSScriptRoot -Parent) "GUI\romanOS-ControlCenter.ps1"
+$ccContent56 = Get-Content $ccScript56 -Raw
+$launcherScript56 = Join-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) "Lanzar-romanOS.ps1"
+$launcherContent56 = Get-Content $launcherScript56 -Raw
+Assert-True "PLAN-0056: romanOS-ControlCenter.ps1 integra Audit-FreshInstallFootprint.ps1" ([bool]($ccContent56 -match 'Audit-FreshInstallFootprint\.ps1'))
+Assert-True "PLAN-0056: romanOS-ControlCenter.ps1 enlaza boton btnQuickFootprint" ([bool]($ccContent56 -match 'btnQuickFootprint'))
+Assert-True "PLAN-0056: Lanzar-romanOS.ps1 incluye Audit-FreshInstallFootprint.ps1 en su manifiesto" ([bool]($launcherContent56 -match 'Audit-FreshInstallFootprint\.ps1'))
 
 # Validacion en New-OptimizedWindowsISO-v2.ps1
 $v2FreshContent56 = Get-Content $TargetScript -Raw
@@ -1346,12 +1348,12 @@ $peContent58 = Get-Content $policyEnginePath58 -Raw
 Assert-True "PLAN-0058: Policy-Engine registra directiva POL_SEARCH_ALLOW_CLOUD" ([bool]($peContent58 -match 'Id\s*=\s*"POL_SEARCH_ALLOW_CLOUD"'))
 Assert-True "PLAN-0058: Policy-Engine registra directiva POL_SEARCH_ALLOW_LOCATION" ([bool]($peContent58 -match 'Id\s*=\s*"POL_SEARCH_ALLOW_LOCATION"'))
 
-# 3. Validar integracion en romanOS-Toolkit.ps1
-$toolkitScript58 = Join-Path $modulesDir "romanOS-Toolkit.ps1"
-$toolkitContent58 = Get-Content $toolkitScript58 -Raw
-Assert-True "PLAN-0058: romanOS-Toolkit.ps1 acepta parametro MemoryTrim en ValidateSet" ([bool]($toolkitContent58 -match 'MemoryTrim'))
-Assert-True "PLAN-0058: romanOS-Toolkit.ps1 declara funcion Invoke-MemoryTrimModule" ([bool]($toolkitContent58 -match 'function Invoke-MemoryTrimModule'))
-Assert-True "PLAN-0058: romanOS-Toolkit.ps1 incluye MemoryTrim en el menu de acciones rapidas" ([bool]($toolkitContent58 -match 'Poda Quirurgica de Memoria RAM en Reposo'))
+# 3. Validar integracion en romanOS-ControlCenter.ps1 y Lanzar-romanOS.ps1
+$ccScript58 = Join-Path (Split-Path $PSScriptRoot -Parent) "GUI\romanOS-ControlCenter.ps1"
+$ccContent58 = Get-Content $ccScript58 -Raw
+Assert-True "PLAN-0058: romanOS-ControlCenter.ps1 integra Optimize-ProcessMemory.ps1" ([bool]($ccContent58 -match 'Optimize-ProcessMemory\.ps1'))
+Assert-True "PLAN-0058: romanOS-ControlCenter.ps1 enlaza boton btnQuickTrim" ([bool]($ccContent58 -match 'btnQuickTrim'))
+Assert-True "PLAN-0058: Lanzar-romanOS.ps1 incluye Optimize-ProcessMemory.ps1 en su manifiesto" ([bool]($launcherContent56 -match 'Optimize-ProcessMemory\.ps1'))
 
 # 4. Validar inyeccion en el Builder New-OptimizedWindowsISO-v2.ps1
 $v2FreshContent58 = Get-Content $TargetScript -Raw
@@ -1544,11 +1546,11 @@ Assert-True "PLAN-0062: Network Optimizer incluye resolucion Core jerarquica par
 Assert-True "PLAN-0062: Network Optimizer incluye resolucion Core jerarquica para Policy-Engine" ([bool]($netOptContent62 -match 'Split-Path \$PSScriptRoot -Parent\)\s*"Core\\Policy-Engine\.ps1"'))
 Assert-True "PLAN-0062: Network Optimizer soporta ShouldProcess / WhatIf en elevacion" ([bool]($netOptContent62 -match 'CmdletBinding\(SupportsShouldProcess\s*=\s*\$true\)'))
 
-# 3. Validar resolucion jerarquica en romanOS-Toolkit.ps1
-$toolkitContent62 = Get-Content (Join-Path $modulesDir "romanOS-Toolkit.ps1") -Raw
-Assert-True "PLAN-0062: Toolkit incluye resolucion Core jerarquica para UI-Engine" ([bool]($toolkitContent62 -match 'Split-Path \$PSScriptRoot -Parent\)\s*"Core\\UI-Engine\.ps1"'))
-Assert-True "PLAN-0062: Toolkit incluye resolucion Core jerarquica para Hardware-Engine" ([bool]($toolkitContent62 -match 'Split-Path \$PSScriptRoot -Parent\)\s*"Core\\Hardware-Engine\.ps1"'))
-Assert-True "PLAN-0062: Toolkit incluye resolucion Core jerarquica para Policy-Engine" ([bool]($toolkitContent62 -match 'Split-Path \$PSScriptRoot -Parent\)\s*"Core\\Policy-Engine\.ps1"'))
+# 3. Validar resolucion jerarquica en romanOS-ControlCenter.ps1
+$toolkitContent62 = Get-Content (Join-Path (Split-Path $PSScriptRoot -Parent) "GUI\romanOS-ControlCenter.ps1") -Raw
+Assert-True "PLAN-0062: Control Center incluye resolucion Core para UI-Engine" ([bool]($toolkitContent62 -match 'Resolve-CoreModule\s+"UI-Engine\.ps1"'))
+Assert-True "PLAN-0062: Control Center incluye resolucion Core para Hardware-Engine" ([bool]($toolkitContent62 -match 'Resolve-CoreModule\s+"Hardware-Engine\.ps1"'))
+Assert-True "PLAN-0062: Control Center incluye resolucion Core para Policy-Engine" ([bool]($toolkitContent62 -match 'Resolve-CoreModule\s+"Policy-Engine\.ps1"'))
 
 # 4. Validar resolucion jerarquica en Win11-Debloat-v3-Adaptive.ps1 y PostInstall-Diagnostics.ps1
 $debloatContent62 = Get-Content (Join-Path $modulesDir "Win11-Debloat-v3-Adaptive.ps1") -Raw
@@ -1639,19 +1641,20 @@ Assert-True "PLAN-0076: Builder genera Initialize-SuiteTasks.ps1 para ejecucion 
 Assert-True "PLAN-0076: SetupComplete lanza diagnosticos en background de forma desacoplada" ([bool]($v2FreshContent76 -match 'start "" /b.*PostInstall-Diagnostics\.ps1'))
 
 # -----------------------------------------------------------------------------
-# FASE 2.16: SINCRONIZACIÓN Y PARIDAD DEL TOOLKIT MAESTRO EN LA ISO (PLAN-0085)
+# FASE 2.16: SINCRONIZACIÓN Y PARIDAD DEL CONTROL CENTER Y LANZADOR UNIVERSAL (PLAN-0085)
 # -----------------------------------------------------------------------------
-Write-HarnessHeader2 "FASE 2.16: Sincronizacion y Paridad del Toolkit Maestro (PLAN-0085)"
+Write-HarnessHeader2 "FASE 2.16: Sincronizacion y Paridad del Control Center y Lanzador Universal (PLAN-0085)"
 
-# 1. Validar parámetros CLI extendidos en romanOS-Toolkit.ps1
-$toolkitScriptPath85 = Join-Path $modulesDir "romanOS-Toolkit.ps1"
-$toolkitContent85    = Get-Content $toolkitScriptPath85 -Raw
-Assert-True "PLAN-0085: romanOS-Toolkit.ps1 acepta UniversalAudit en ValidateSet" ([bool]($toolkitContent85 -match 'UniversalAudit'))
-Assert-True "PLAN-0085: romanOS-Toolkit.ps1 acepta GameDevSwitch en ValidateSet" ([bool]($toolkitContent85 -match 'GameDevSwitch'))
-Assert-True "PLAN-0085: romanOS-Toolkit.ps1 declara funcion Invoke-UniversalAuditModule" ([bool]($toolkitContent85 -match 'function Invoke-UniversalAuditModule'))
-Assert-True "PLAN-0085: romanOS-Toolkit.ps1 declara funcion Invoke-GameDevSwitchModule" ([bool]($toolkitContent85 -match 'function Invoke-GameDevSwitchModule'))
-Assert-True "PLAN-0085: romanOS-Toolkit.ps1 incluye Auditor Universal en menu interactivo" ([bool]($toolkitContent85 -match 'Auditor Universal de Optimizacion'))
-Assert-True "PLAN-0085: romanOS-Toolkit.ps1 incluye Conmutador Modo Juego/Normal en menu interactivo" ([bool]($toolkitContent85 -match 'Conmutador Modo Juego / Modo (Normal|Dev)'))
+# 1. Validar integración de Auditor Universal y Conmutador Modo Juego en romanOS-ControlCenter.ps1 y Lanzar-romanOS.ps1
+$ccScriptPath85   = Join-Path $projectRootDir "scripts\GUI\romanOS-ControlCenter.ps1"
+$ccContent85      = Get-Content $ccScriptPath85 -Raw
+$launcherContent85 = Get-Content (Join-Path $projectRootDir "Lanzar-romanOS.ps1") -Raw
+Assert-True "PLAN-0085: romanOS-ControlCenter.ps1 integra Audit-SystemOptimization.ps1" ([bool]($ccContent85 -match 'Audit-SystemOptimization\.ps1'))
+Assert-True "PLAN-0085: romanOS-ControlCenter.ps1 integra Switch-GameDevMode.ps1" ([bool]($ccContent85 -match 'Switch-GameDevMode\.ps1'))
+Assert-True "PLAN-0085: romanOS-ControlCenter.ps1 enlaza boton btnQuickAudit" ([bool]($ccContent85 -match 'btnQuickAudit'))
+Assert-True "PLAN-0085: romanOS-ControlCenter.ps1 enlaza botones btnGameAggressive y btnDevMode" ([bool]($ccContent85 -match 'btnGameAggressive' -and $ccContent85 -match 'btnDevMode'))
+Assert-True "PLAN-0085: Lanzar-romanOS.ps1 incluye Audit-SystemOptimization.ps1 en manifiesto" ([bool]($launcherContent85 -match 'Audit-SystemOptimization\.ps1'))
+Assert-True "PLAN-0085: Lanzar-romanOS.ps1 incluye Switch-GameDevMode.ps1 en manifiesto" ([bool]($launcherContent85 -match 'Switch-GameDevMode\.ps1'))
 
 # 2. Validar inyección garantizada en Builder New-OptimizedWindowsISO-v2.ps1
 $builderContent85 = Get-Content $TargetScript -Raw
@@ -1660,12 +1663,12 @@ Assert-True "PLAN-0085: Builder inyecta Switch-GameDevMode en `$OEM`$" ([bool]($
 Assert-True "PLAN-0085: Builder inyecta Audit-SystemOptimization.ps1 en WIM" ([bool]($builderContent85 -match '(?s)Audit-SystemOptimization\.ps1.*?wimModulesDest'))
 Assert-True "PLAN-0085: Builder inyecta Switch-GameDevMode en WIM" ([bool]($builderContent85 -match '(?s)Switch-GameDevMode\.ps1.*?wimModulesDest'))
 
-# 3. Validar existencia y codificación No-BOM del lanzador raíz
-$rootLauncherPath85 = Join-Path $projectRootDir "Lanzar-romanOS-Toolkit.cmd"
-Assert-True "PLAN-0085: Lanzar-romanOS-Toolkit.cmd existe en la raiz" (Test-Path $rootLauncherPath85)
+# 3. Validar existencia y codificación No-BOM del lanzador raíz universal
+$rootLauncherPath85 = Join-Path $projectRootDir "Lanzar-romanOS.cmd"
+Assert-True "PLAN-0085: Lanzar-romanOS.cmd existe en la raiz" (Test-Path $rootLauncherPath85)
 $launcherBytes85 = if (Test-Path $rootLauncherPath85) { [System.IO.File]::ReadAllBytes($rootLauncherPath85) } else { @() }
 $launcherHasBom85 = ($launcherBytes85.Length -ge 3 -and $launcherBytes85[0] -eq 0xEF -and $launcherBytes85[1] -eq 0xBB -and $launcherBytes85[2] -eq 0xBF)
-Assert-True "PLAN-0085: Lanzar-romanOS-Toolkit.cmd es UTF-8 No-BOM / ANSI" (-not $launcherHasBom85)
+Assert-True "PLAN-0085: Lanzar-romanOS.cmd es UTF-8 No-BOM / ANSI" (-not $launcherHasBom85)
 
 # -----------------------------------------------------------------------------
 Write-HarnessHeader2 "FASE 2.17: romanOS Control Center (WPF GUI Hub) (PLAN-0086)"
@@ -1687,14 +1690,7 @@ if (Test-Path $ccScriptPath86) {
     Assert-True "PLAN-0086: romanOS-ControlCenter.ps1 implementa streaming asincrono con RunspaceFactory" ([bool]($ccContent86 -match 'RunspaceFactory' -and $ccContent86 -match 'ConcurrentQueue'))
 }
 
-# 2. Validar Lanzador Win32 JIT C# y Script .cmd
-$ccLauncherCsPath86 = Join-Path $projectRootDir "scripts\GUI\romanOS-ControlCenter-Launcher.cs"
-Assert-True "PLAN-0086: romanOS-ControlCenter-Launcher.cs existe en scripts\GUI" (Test-Path $ccLauncherCsPath86)
-if (Test-Path $ccLauncherCsPath86) {
-    $csContent86 = Get-Content $ccLauncherCsPath86 -Raw
-    Assert-True "PLAN-0086: Lanzador C# define STAThread y CreateNoWindow" ([bool]($csContent86 -match 'STAThread' -and $csContent86 -match 'CreateNoWindow\s*=\s*true'))
-}
-
+# 2. Validar Lanzador Win32 Directo STA .cmd
 $ccCmdPath86 = Join-Path $projectRootDir "Lanzar-romanOS-ControlCenter.cmd"
 Assert-True "PLAN-0086: Lanzar-romanOS-ControlCenter.cmd existe en la raiz" (Test-Path $ccCmdPath86)
 if (Test-Path $ccCmdPath86) {
@@ -1702,14 +1698,14 @@ if (Test-Path $ccCmdPath86) {
     $cmdHasBom86 = ($cmdBytes86.Length -ge 3 -and $cmdBytes86[0] -eq 0xEF -and $cmdBytes86[1] -eq 0xBB -and $cmdBytes86[2] -eq 0xBF)
     Assert-True "PLAN-0086: Lanzar-romanOS-ControlCenter.cmd es UTF-8 No-BOM / ANSI" (-not $cmdHasBom86)
     $cmdContent86 = Get-Content $ccCmdPath86 -Raw
-    Assert-True "PLAN-0086: Lanzador CMD invoca autocompilacion con csc.exe" ([bool]($cmdContent86 -match 'csc\.exe' -and $cmdContent86 -match '/target:winexe'))
+    Assert-True "PLAN-0086: Lanzador CMD invoca powershell.exe con flag -STA" ([bool]($cmdContent86 -match '-STA' -and $cmdContent86 -match 'romanOS-ControlCenter\.ps1'))
 }
 
-# 3. Validar integración de romanOS Control Center en romanOS-Toolkit.ps1
-$toolkitContent86 = Get-Content (Join-Path $modulesDir "romanOS-Toolkit.ps1") -Raw
-Assert-True "PLAN-0086: romanOS-Toolkit.ps1 soporta parametro -GUI y switch" ([bool]($toolkitContent86 -match '\[switch\]\$GUI' -and $toolkitContent86 -match '"GUI"'))
-Assert-True "PLAN-0086: romanOS-Toolkit.ps1 declara funcion Invoke-ControlCenterGUI" ([bool]($toolkitContent86 -match 'function Invoke-ControlCenterGUI'))
-Assert-True "PLAN-0086: romanOS-Toolkit.ps1 incluye Control Center en menu principal" ([bool]($toolkitContent86 -match 'Abrir romanOS Control Center'))
+# 3. Validar integración de romanOS Control Center en Lanzar-romanOS.ps1
+$launcherContent86 = Get-Content (Join-Path $projectRootDir "Lanzar-romanOS.ps1") -Raw
+Assert-True "PLAN-0086: Lanzar-romanOS.ps1 soporta parametros -Offline, -SkipElevation y -NoGui" ([bool]($launcherContent86 -match '\[switch\]\$Offline' -and $launcherContent86 -match '\[switch\]\$SkipElevation' -and $launcherContent86 -match '\[switch\]\$NoGui'))
+Assert-True "PLAN-0086: Lanzar-romanOS.ps1 descarga y lanza romanOS-ControlCenter.ps1" ([bool]($launcherContent86 -match 'scripts/GUI/romanOS-ControlCenter\.ps1'))
+Assert-True "PLAN-0086: Lanzar-romanOS.ps1 invoca romanOS-ControlCenter.ps1 en modo STA" ([bool]($launcherContent86 -match 'ApartmentState\]::STA'))
 
 # 4. Validar inyección de romanOS Control Center en New-OptimizedWindowsISO-v2.ps1
 $builderContent86 = Get-Content $TargetScript -Raw
@@ -1722,7 +1718,7 @@ Write-HarnessHeader2 "FASE 2.18: Universalizacion Multi-Hardware y Resiliencia d
 # 1. Validar resolucion topologica de almacenamiento y shaders en Invoke-WindowsMaintenance.ps1
 $maintPath92 = Join-Path $modulesDir "Invoke-WindowsMaintenance.ps1"
 $maintContent92 = Get-Content $maintPath92 -Raw
-Assert-True "PLAN-0092: Invoke-WindowsMaintenance.ps1 resuelve disco por Get-Partition para TRIM" ([bool]($maintContent92 -match 'Get-Partition -DriveLetter \$dl'))
+Assert-True "PLAN-0092: Invoke-WindowsMaintenance.ps1 clasifica volumenes SSD/NVMe vs HDD antes de TRIM" ([bool]($maintContent92 -match '\$vol\.IsSSD\s+-or\s+\$vol\.IsNVMe'))
 Assert-True "PLAN-0092: Invoke-WindowsMaintenance.ps1 no asume DeviceID = 0 rígidamente" (-not [bool]($maintContent92 -match 'DeviceID\s*-eq\s*''0'''))
 Assert-True "PLAN-0092: Invoke-WindowsMaintenance.ps1 incluye Intel\ShaderCache" ([bool]($maintContent92 -match 'Intel\\ShaderCache'))
 Assert-True "PLAN-0092: Invoke-WindowsMaintenance.ps1 incluye NVIDIA\GLCache" ([bool]($maintContent92 -match 'NVIDIA\\GLCache'))
@@ -1990,9 +1986,9 @@ Assert-True "PLAN-0143: Assert-BuildIntegrityContracts se ejecuta antes de la re
 # Validación de Reparación Integral de Desktop Helpers y Control Center (PLAN-0144)
 Write-HarnessHeader2 "FASE 2Z: Reparación Integral de Desktop Helpers y Control Center (PLAN-0144)"
 
-# 1. Validación de Codificación y Cascada en Lanzadores .cmd (No-BOM)
+# 1. Validación de Codificación y Cascada en Lanzadores .cmd (No-BOM) (7 conmutadores tras reubicación de Purge-PendingWindowsUpdate a Host-Tools en PLAN-0164)
 $cmdHelpers = Get-ChildItem (Join-Path $PSScriptRoot "..\Desktop-Helpers\*.cmd")
-Assert-True "PLAN-0144: Existen lanzadores .cmd en scripts/Desktop-Helpers" ($cmdHelpers.Count -ge 8)
+Assert-True "PLAN-0144: Existen lanzadores .cmd en scripts/Desktop-Helpers" ($cmdHelpers.Count -ge 7)
 
 $allCmdNoBom = $true
 $allCmdHasCascade = $true

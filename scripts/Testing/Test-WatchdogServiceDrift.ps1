@@ -128,13 +128,13 @@ Assert-Test -Title "Modo simulado -WhatIf en -Action InstallTask ejecuta limpiam
     -Condition $installOk `
     -Details "InstallTask WhatIf exitoso"
 
-# Integracion en Toolkit
-$toolkitPath = Join-Path $repoRoot "scripts\Modules\romanOS-Toolkit.ps1"
-$toolkitContent = if (Test-Path $toolkitPath) { [System.IO.File]::ReadAllText($toolkitPath) } else { "" }
-$hasToolkitWatchdog = ($toolkitContent -match "Invoke-WatchdogModule" -and $toolkitContent -match "Watchdog-ServiceDrift")
-Assert-Test -Title "Integracion y paridad en romanOS-Toolkit.ps1 (CLI y QuickAction 22)" `
-    -Condition $hasToolkitWatchdog `
-    -Details "Toolkit Integration: $hasToolkitWatchdog"
+# Integracion en Lanzar-romanOS (Bootstrapper Universal)
+$launcherPath = Join-Path $repoRoot "Lanzar-romanOS.ps1"
+$launcherContent = if (Test-Path $launcherPath) { [System.IO.File]::ReadAllText($launcherPath) } else { "" }
+$hasLauncherWatchdog = ($launcherContent -match "Watchdog-ServiceDrift\.ps1")
+Assert-Test -Title "Integracion y paridad en Lanzar-romanOS.ps1 (Manifiesto Universal)" `
+    -Condition $hasLauncherWatchdog `
+    -Details "Launcher Integration: $hasLauncherWatchdog"
 
 # Integracion en Control Center
 $ccPath = Join-Path $repoRoot "scripts\GUI\romanOS-ControlCenter.ps1"

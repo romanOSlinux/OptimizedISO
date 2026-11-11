@@ -4764,7 +4764,7 @@ Write-OK "La edición de Windows y el disco se seleccionarán durante la instala
 $scriptsToInject = @()
 
 # Detectar scripts conocidos disponibles en el repositorio
-$toolkitCandidate     = Join-Path $ScriptsDir "Modules\romanOS-Toolkit.ps1"
+$toolkitCandidate     = Join-Path $ScriptsDir "GUI\romanOS-ControlCenter.ps1"
 $debScriptCandidate   = Join-Path $ScriptsDir "Modules\Win11-Debloat-v3-Adaptive.ps1"
 $maintScriptCandidate = Join-Path $ScriptsDir "Modules\Invoke-WindowsMaintenance.ps1"
 $netScriptCandidate   = Join-Path $ScriptsDir "Modules\Win11-Network-Diagnostics-Optimizer.ps1"
@@ -4805,10 +4805,10 @@ if ($scriptsToInject.Count -eq 0) {
     $hasContext = Test-Path $contextCandidate
 
     if ($hasToolkit -or ($hasDeb -and $hasMaint)) {
-        Write-Host "  [1] Suite Completa romanOS: Toolkit Maestro + Debloat + Mantenimiento + Red + Seguridad + Menus [Recomendado]" -ForegroundColor Green
+        Write-Host "  [1] Suite Completa romanOS: Control Center + Debloat + Mantenimiento + Red + Seguridad + Menus [Recomendado]" -ForegroundColor Green
     }
     if ($hasToolkit) {
-        Write-Host "  [2] romanOS-Toolkit.ps1 (Hub Maestro Orquestador Completo)" -ForegroundColor White
+        Write-Host "  [2] romanOS-ControlCenter.ps1 (Hub Maestro Gráfico WPF)" -ForegroundColor White
     }
     if ($hasDeb) {
         Write-Host "  [3] Win11-Debloat-v3-Adaptive.ps1 (Debloat y Optimización Adaptativa)" -ForegroundColor White
@@ -4842,9 +4842,9 @@ if ($scriptsToInject.Count -eq 0) {
                 $scriptsToInject += @{
                     Source       = $toolkitCandidate
                     DestName     = [System.IO.Path]::GetFileName($toolkitCandidate)
-                    LauncherName = "romanOS-Toolkit.cmd"
-                    ShortcutName = "romanOS Toolkit Maestro.lnk"
-                    Title        = "romanOS Toolkit Maestro (Hub Central)"
+                    LauncherName = "Lanzar-romanOS-ControlCenter.cmd"
+                    ShortcutName = "romanOS Control Center.lnk"
+                    Title        = "romanOS Control Center (Hub Central)"
                 }
             }
             if ($hasDeb) {
@@ -4899,9 +4899,9 @@ if ($scriptsToInject.Count -eq 0) {
                 $scriptsToInject += @{
                     Source       = $toolkitCandidate
                     DestName     = [System.IO.Path]::GetFileName($toolkitCandidate)
-                    LauncherName = "romanOS-Toolkit.cmd"
-                    ShortcutName = "romanOS Toolkit Maestro.lnk"
-                    Title        = "romanOS Toolkit Maestro (Hub Central)"
+                    LauncherName = "Lanzar-romanOS-ControlCenter.cmd"
+                    ShortcutName = "romanOS Control Center.lnk"
+                    Title        = "romanOS Control Center (Hub Central)"
                 }
             }
         }
@@ -5438,10 +5438,9 @@ if (Test-Path $cpuSiliconSrc) {
 }
 
 $ccScriptSrc   = Join-Path $ScriptsDir "GUI\romanOS-ControlCenter.ps1"
-$ccLauncherSrc = Join-Path $ScriptsDir "GUI\romanOS-ControlCenter-Launcher.cs"
 $ccCmdSrc      = Join-Path (Split-Path $ScriptsDir -Parent) "Lanzar-romanOS-ControlCenter.cmd"
 if (-not (Test-Path $ccCmdSrc)) {
-    $ccCmdSrc  = Join-Path $ScriptsDir "GUI\Lanzar-romanOS-ControlCenter.cmd"
+    $ccCmdSrc  = Join-Path $ScriptsDir "GUI\romanOS-ControlCenter.cmd"
 }
 
 if (Test-Path $ccScriptSrc) {
@@ -5456,11 +5455,6 @@ if (Test-Path $ccScriptSrc) {
     Copy-Item -Path $ccScriptSrc -Destination (Join-Path $destModulesDir "romanOS-ControlCenter.ps1") -Force
     Copy-Item -Path $ccScriptSrc -Destination (Join-Path $destModulesDir1 "romanOS-ControlCenter.ps1") -Force
 
-    if (Test-Path $ccLauncherSrc) {
-        Copy-Item -Path $ccLauncherSrc -Destination (Join-Path $oemGuiDir "romanOS-ControlCenter-Launcher.cs") -Force
-        Copy-Item -Path $ccLauncherSrc -Destination (Join-Path $oemGuiDir1 "romanOS-ControlCenter-Launcher.cs") -Force
-    }
-
     if (Test-Path $ccCmdSrc) {
         Copy-Item -Path $ccCmdSrc -Destination (Join-Path $OEMScriptsDir "Lanzar-romanOS-ControlCenter.cmd") -Force
         Copy-Item -Path $ccCmdSrc -Destination (Join-Path $OEMScriptsDir1 "Lanzar-romanOS-ControlCenter.cmd") -Force
@@ -5468,7 +5462,7 @@ if (Test-Path $ccScriptSrc) {
             Copy-Item -Path $ccCmdSrc -Destination (Join-Path $OEMDesktopDir "Lanzar-romanOS-ControlCenter.cmd") -Force
         }
     }
-    Write-OK "romanOS Control Center (GUI, Launcher CS y Lanzador CMD) inyectado en `$OEM`$."
+    Write-OK "romanOS Control Center (GUI y Lanzador CMD) inyectado en `$OEM`$."
     Add-AuditRecord -Resource "romanOS-ControlCenter" -Target '$OEM$' -Status "OK" -Details "Inyectado en Scripts/GUI, Modules y Public Desktop"
 }
 
@@ -8272,10 +8266,9 @@ if ($wimFile) {
                       }
 
                       $ccScriptSrc   = Join-Path $ScriptsDir "GUI\romanOS-ControlCenter.ps1"
-                      $ccLauncherSrc = Join-Path $ScriptsDir "GUI\romanOS-ControlCenter-Launcher.cs"
                       $ccCmdSrc      = Join-Path (Split-Path $ScriptsDir -Parent) "Lanzar-romanOS-ControlCenter.cmd"
                       if (-not (Test-Path $ccCmdSrc)) {
-                          $ccCmdSrc  = Join-Path $ScriptsDir "GUI\Lanzar-romanOS-ControlCenter.cmd"
+                          $ccCmdSrc  = Join-Path $ScriptsDir "GUI\romanOS-ControlCenter.cmd"
                       }
 
                       if (Test-Path $ccScriptSrc) {
@@ -8287,14 +8280,10 @@ if ($wimFile) {
                           Copy-Item -Path $ccScriptSrc -Destination (Join-Path $wimScriptsDir "romanOS-ControlCenter.ps1") -Force
                           Copy-Item -Path $ccScriptSrc -Destination (Join-Path $wimModulesDest "romanOS-ControlCenter.ps1") -Force
 
-                          if (Test-Path $ccLauncherSrc) {
-                              Copy-Item -Path $ccLauncherSrc -Destination (Join-Path $wimGuiDir "romanOS-ControlCenter-Launcher.cs") -Force
-                          }
-
                           if (Test-Path $ccCmdSrc) {
                               Copy-Item -Path $ccCmdSrc -Destination (Join-Path $wimScriptsDir "Lanzar-romanOS-ControlCenter.cmd") -Force
                           }
-                          Write-OK "Inyectado en WIM índice ${wimIndex}: romanOS Control Center (GUI, Launcher CS y Lanzador CMD)"
+                          Write-OK "Inyectado en WIM índice ${wimIndex}: romanOS Control Center (GUI y Lanzador CMD)"
                           Add-AuditRecord -Resource "romanOS-ControlCenter" -Target "WIM Idx $wimIndex" -Status "OK" -Details "Inyectado en Scripts/GUI y Modules"
                       }
 

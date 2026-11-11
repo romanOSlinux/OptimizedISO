@@ -147,6 +147,8 @@ if ($executionMode -eq "Web-Remote-Bootstrap") {
         if (-not (Test-Path $helpersDir)) { New-Item -Path $helpersDir -ItemType Directory -Force | Out-Null }
         $driversDir = Join-Path $tempDir "Drivers"
         if (-not (Test-Path $driversDir)) { New-Item -Path $driversDir -ItemType Directory -Force | Out-Null }
+        $hostToolsDir = Join-Path $tempDir "Host-Tools"
+        if (-not (Test-Path $hostToolsDir)) { New-Item -Path $hostToolsDir -ItemType Directory -Force | Out-Null }
         $testingDir = Join-Path $tempDir "Testing"
         if (-not (Test-Path $testingDir)) { New-Item -Path $testingDir -ItemType Directory -Force | Out-Null }
 
@@ -178,15 +180,15 @@ if ($executionMode -eq "Web-Remote-Bootstrap") {
             @{ Sub = "Desktop-Helpers"; Name = "Toggle-VBS-CoreIsolation.ps1" },
             @{ Sub = "Desktop-Helpers"; Name = "Toggle-Recall.ps1" },
             @{ Sub = "Desktop-Helpers"; Name = "Set-FeatureUpdateDeferral.ps1" },
-            @{ Sub = "Desktop-Helpers"; Name = "Purge-PendingWindowsUpdate.ps1" },
+            @{ Sub = "Host-Tools"; Name = "Purge-PendingWindowsUpdate.ps1" },
             @{ Sub = "Modules"; Name = "Win11-Debloat-v3-Adaptive.ps1" },
             @{ Sub = "Modules"; Name = "Optimize-GamingAndApps.ps1" },
             @{ Sub = "Modules"; Name = "Optimize-ProcessMemory.ps1" },
             @{ Sub = "Modules"; Name = "Invoke-WindowsMaintenance.ps1" },
             @{ Sub = "Modules"; Name = "Audit-SystemOptimization.ps1" },
             @{ Sub = "Modules"; Name = "Trace-SystemLatency.ps1" },
-            @{ Sub = "Modules"; Name = "Test-StorageStackBypassIO.ps1" },
-            @{ Sub = "Modules"; Name = "Test-NetworkOffloadsAndRSS.ps1" },
+            @{ Sub = "Core"; Name = "Test-StorageStackBypassIO.ps1" },
+            @{ Sub = "Core"; Name = "Test-NetworkOffloadsAndRSS.ps1" },
             @{ Sub = "Modules"; Name = "Optimize-InterruptAffinity.ps1" },
             @{ Sub = "Modules"; Name = "Audit-FreshInstallFootprint.ps1" },
             @{ Sub = "Modules"; Name = "Switch-GameDevMode.ps1" },

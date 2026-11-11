@@ -75,6 +75,7 @@ Para optimizar el ciclo de desarrollo sin sacrificar rigor, las restricciones se
 | **Respaldo Oficial Primario** | **100% de políticas y tweaks** deben citar especificación oficial (MS Learn / Intel / AMD / RFC). | L2 | Auditoría SSOT / MCP `fetch` | Regla 2 y Regla 19. Prohibido introducir o mantener claves zombis o mitos de la comunidad. |
 | **Prohibición de Comandos Deprecados** | **0 ocurrencias de `wmic.exe`**, scripts VBS u órdenes obsoletas de Windows 7/XP. | L1 | Auditoría AST / Grep | Microsoft Learn: *WMIC deprecation in Windows 11 24H2*. Obligatorio migrar a cmdlets CIM. |
 | **Alineación con Windows 11 Moderno** | **0 claves zombis indocumentadas** que el kernel moderno ya no procesa. | L2 | `Test-RegistryHiveDrift.ps1` | Previene hinchazón innecesaria de registro y fallas silenciosas en OOBE. |
+| **Inmutabilidad Anti-Complacencia** | **Prohibido proponer cambios a políticas certificadas** en `Hardware-Engine.ps1` / `Policy-Engine.ps1` ante consultas del usuario sin fallo empírico demostrado. | L1/L2 | Regla 22 / Contratos `Test-*` | Evita que el sesgo de complacencia (*sycophancy*) del LLM erosione decisiones de arquitectura ya validadas. |
 
 ---
 

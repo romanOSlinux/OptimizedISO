@@ -1,3 +1,6 @@
+---
+trigger: always_on
+---
 # Reglas Globales de Memoria Activa y Eficiencia de Tokens
 
 1. **Inicialización Automática (`MEMORY.md`):** Siempre que inicies un trabajo en un proyecto y notes que no existe un archivo `MEMORY.md` en la raíz, debes crearlo automáticamente con un formato de bitácora cronológica inversa.

@@ -1,8 +1,11 @@
-﻿# Guía Rápida de Uso: Creador de ISO Optimizada (Zero-Touch v2)
+﻿# Guía Rápida de Uso: romanOS Control Center y Creador de ISO Optimizada (Zero-Touch v2)
 
-> 💡 **Manual Completo y Detallado:** Para consultar la guía paso a paso de toda la suite (Toolkit Maestro, Mantenimiento, Red y Seguridad), consulta [`docs/MANUAL_DE_USO.md`](file:///c:/OptimizedISO/docs/MANUAL_DE_USO.md).
+> 💡 **Ejecución Instantánea en Vivo:** Para abrir el **romanOS Control Center** en cualquier equipo con Windows 11 o Windows 10 sin clonar el repositorio, abre PowerShell como Administrador y ejecuta:
+> ```powershell
+> irm "https://raw.githubusercontent.com/romanOSlinux/OptimizedISO/main/Lanzar-romanOS.ps1" | iex
+> ```
 
-Este documento resume cómo utilizar el script maestro [`scripts/Builder/New-OptimizedWindowsISO-v2.ps1`](file:///c:/OptimizedISO/scripts/Builder/New-OptimizedWindowsISO-v2.ps1) para generar imágenes de Windows 11 completamente desatendidas con la suite de herramientas **romanOS Toolkit Maestro** preintegrada en el Menú Inicio.
+Este documento resume cómo utilizar el punto de entrada universal [`Lanzar-romanOS.ps1`](file:///c:/OptimizedISO/Lanzar-romanOS.ps1), el hub gráfico [`scripts/GUI/romanOS-ControlCenter.ps1`](file:///c:/OptimizedISO/scripts/GUI/romanOS-ControlCenter.ps1) y el compilador maestro [`scripts/Builder/New-OptimizedWindowsISO-v2.ps1`](file:///c:/OptimizedISO/scripts/Builder/New-OptimizedWindowsISO-v2.ps1) para generar imágenes de Windows 11 completamente desatendidas con **romanOS Control Center** preintegrado en el Escritorio y el Menú Inicio.
 
 > **Advertencia Importante:** La ISO generada con este script está configurada como **Zero-Touch**. Al bootear desde el USB, **formateará automáticamente el Disco 0** e instalará Windows sin intervención humana. Úsala solo en equipos donde desees una instalación limpia completa.
 >
@@ -117,7 +120,7 @@ Este script se ejecuta automáticamente al terminar la instalación, pero tambi�
 Optimizador independiente enfocado en baja latencia y gaming online:
 
 ```powershell
-.\scripts\Win11-Network-Diagnostics-Optimizer.ps1
+.\scripts\Modules\Win11-Network-Diagnostics-Optimizer.ps1
 ```
 
 Incluye: TCP tuning (25H2), desactivar EEE, desactivar Nagle, RSS, Flow Control, diagnóstico de adaptadores.

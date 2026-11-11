@@ -30,7 +30,7 @@ param(
 )
 
 $ErrorActionPreference = 'Continue'
-$projectRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path; if ([string]::IsNullOrWhiteSpace($OutputPath)) { $OutputPath = Join-Path $projectRoot 'Auditoria-GUIs-romanOS.html' }
+$projectRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path; if ([string]::IsNullOrWhiteSpace($OutputPath)) { $OutputPath = Join-Path $projectRoot 'docs\auditorias\Auditoria-GUIs-romanOS.html' }
 
 Write-Host "==========================================================================" -ForegroundColor Cyan
 Write-Host " [romanOS] Arnés de Blindaje E2E de GUIs y Contratos de Subprocesos" -ForegroundColor Cyan

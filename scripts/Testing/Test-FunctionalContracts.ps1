@@ -335,6 +335,13 @@ if (Test-Path $switchScript) {
     Assert-Contract "Assert: Switch-GameDevMode ejecuta Modo Juego con -SkipElevation sin abortar" {
         return ($gameRun -ne $null -and $gameRun.Profile -eq "Light" -and $gameRun.Mode -eq "Game")
     } -ExpectedState "Profile = Light y Mode = Game" -DetailMessage "Modo: $($gameRun.Mode) | RAM Reclamada: $($gameRun.PmemReclaimedMB) MB"
+
+    $switchRaw = [System.IO.File]::ReadAllText($switchScript, [System.Text.Encoding]::UTF8)
+    Assert-Contract "Assert: Switch-GameDevMode utiliza GUIDs oficiales CPMINCORES/CPMAXCORES y no bloquea nvagent en InviolableComponents" {
+        $hasValidGuids = ($switchRaw -match '0cc5b647-c1df-4637-891a-dec35c318583') -and ($switchRaw -match 'ea062031-0e34-4ff1-9b6d-eb1059334028') -and ($switchRaw -notmatch '0cc0ba11-302a-4307-ac84-2916ced570f4')
+        $noNvagentConflict = ($switchRaw -notmatch "'nvagent',\s*'NvContainerLocalSystem'")
+        return ($hasValidGuids -and $noNvagentConflict)
+    } -ExpectedState "GUIDs CPMINCORES/CPMAXCORES oficiales y nvagent fuera de lista blanca NVIDIA"
 }
 
 
@@ -1011,39 +1018,41 @@ if (Test-Path $ccScript) {
 
 
 # ==============================================================================
-# CONTRATO 39: Toolkit Maestro Hub CLI y Paridad de Opciones Repo-Wide (romanOS-Toolkit.ps1)
+# CONTRATO 39: Lanzador Maestro Universal y Paridad de Módulos (Lanzar-romanOS.ps1)
 # ==============================================================================
-Write-ContractHeader "CTR-39" "romanOS-Toolkit" "Soporte No Interactivo, Pipeline y Paridad Exhaustiva de las 24 Opciones del Menú"
+Write-ContractHeader "CTR-39" "Lanzar-romanOS" "Soporte No Interactivo, Codificación ASCII No-BOM y Paridad de Rutas del Bootstrapper Universal"
 
-$toolkitScript = Join-Path $scriptsDir "romanOS-Toolkit.ps1"
-if (Test-Path $toolkitScript) {
-    # 1. Ejecución con -SkipElevation -WhatIf
-    $tkOut = & "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -STA -NoProfile -ExecutionPolicy Bypass -Command "& '$toolkitScript' -SkipElevation -WhatIf" 2>&1
-    $tkExit = $LASTEXITCODE
-    Assert-Contract "Assert: romanOS-Toolkit.ps1 -SkipElevation -WhatIf valida módulos con código 0" {
-        $hasTkWhatIf = ($tkOut | Out-String) -match "romanOS Toolkit Maestro validado correctamente"
-        return ($tkExit -eq 0 -and $hasTkWhatIf)
-    } -ExpectedState "ExitCode = 0 y mensaje de validación presente" -DetailMessage "ExitCode: $tkExit"
+$launcherScript = Join-Path $workspaceRoot "Lanzar-romanOS.ps1"
+if (Test-Path $launcherScript) {
+    # 1. Ejecución con -SkipElevation -WhatIf -PassThru
+    $lnchRes = & $launcherScript -SkipElevation -WhatIf -PassThru
+    Assert-Contract "Assert: Lanzar-romanOS.ps1 -SkipElevation -WhatIf -PassThru valida el bootstrapper con código 0" {
+        return ($null -ne $lnchRes -and $lnchRes.Status -eq "PASS" -and -not [string]::IsNullOrWhiteSpace($lnchRes.ControlCenterPath))
+    } -ExpectedState "Status = PASS y ControlCenterPath resuelto" -DetailMessage "Mode: $($lnchRes.Mode) | Status: $($lnchRes.Status)"
 
-    # 2. Ejecución no interactiva con pipeline $null sin error InputObjectNotBound
-    $pipeOut = & "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -STA -NoProfile -ExecutionPolicy Bypass -Command "`$null | & '$toolkitScript' -SkipElevation" 2>&1
-    $pipeExit = $LASTEXITCODE
-    Assert-Contract "Assert: romanOS-Toolkit.ps1 admite ejecución desatendida por pipeline sin bloquearse" {
-        $hasNonInteractiveMsg = ($pipeOut | Out-String) -match "Ejecucion no interactiva detectada"
-        return ($pipeExit -eq 0 -and $hasNonInteractiveMsg)
-    } -ExpectedState "ExitCode = 0 y detección de ejecución no interactiva" -DetailMessage "ExitCode: $pipeExit"
+    # 2. Verificación de codificación ASCII/No-BOM obligatoria para irm ... | iex (Regla 4)
+    $lnchBytes = [System.IO.File]::ReadAllBytes($launcherScript)
+    Assert-Contract "Assert: Lanzar-romanOS.ps1 carece de BOM UTF-8 y es puro ASCII para compatibilidad con irm | iex" {
+        $hasBom = ($lnchBytes.Length -ge 3 -and $lnchBytes[0] -eq 0xEF -and $lnchBytes[1] -eq 0xBB -and $lnchBytes[2] -eq 0xBF)
+        $nonAscii = $lnchBytes | Where-Object { $_ -gt 127 }
+        return (-not $hasBom -and $null -eq $nonAscii)
+    } -ExpectedState "0 bytes > 127 y BOM = False"
 
-    # 3. Paridad de opciones de menú: 25 opciones (PLAN-0159: Gobernanza de Inicio en Opción 24, GUI en 25)
-    $tkContent = Get-Content -Path $toolkitScript -Raw -Encoding UTF8
-    Assert-Contract "Assert: romanOS-Toolkit.ps1 mantiene paridad total de 25 opciones de menú y módulos core" {
-        $has25Opts = $tkContent -match '25\s*\{\s*Invoke-ControlCenterGUI'
-        $hasStartup = $tkContent -match '24\s*\{\s*Invoke-StartupEcosystemModule'
-        $hasGaming = $tkContent -match '1\s*\{\s*Invoke-GamingModule'
-        $hasSandbox = $tkContent -match '21\s*\{\s*Invoke-SandboxModule'
-        return ($has25Opts -and $hasStartup -and $hasGaming -and $hasSandbox)
-    } -ExpectedState "25 opciones de menú enlazadas a funciones Invoke-* sin ramas huérfanas"
+    # 3. Paridad de rutas en el manifiesto de descarga remota ($moduleFiles)
+    $lnchContent = Get-Content -Path $launcherScript -Raw -Encoding UTF8
+    Assert-Contract "Assert: todas las entradas de `$moduleFiles en Lanzar-romanOS.ps1 existen físicamente en scripts/" {
+        $matches = [regex]::Matches($lnchContent, '@\{\s*Sub\s*=\s*"([^"]+)"\s*;\s*Name\s*=\s*"([^"]+)"\s*\}')
+        $missing = @()
+        foreach ($m in $matches) {
+            $sub = $m.Groups[1].Value
+            $name = $m.Groups[2].Value
+            $full = Join-Path $workspaceRoot "scripts\$sub\$name"
+            if (-not (Test-Path $full)) { $missing += "$sub\$name" }
+        }
+        return ($matches.Count -gt 20 -and $missing.Count -eq 0)
+    } -ExpectedState "100% de módulos del manifiesto existen en scripts/"
 } else {
-    Assert-Contract "Existencia de romanOS-Toolkit.ps1" { return $false }
+    Assert-Contract "Existencia de Lanzar-romanOS.ps1" { return $false }
 }
 
 
@@ -1052,7 +1061,7 @@ if (Test-Path $toolkitScript) {
 # ==============================================================================
 Write-ContractHeader "CTR-40" "Auditoria-Ecosistema" "Integridad del Dashboard HTML y Paridad de Métricas de Suites Unitarias"
 
-$htmlReport = Join-Path $workspaceRoot "Auditoria-Ecosistema.html"
+$htmlReport = Join-Path $workspaceRoot "docs\auditorias\Auditoria-Ecosistema.html"
 if (Test-Path $htmlReport) {
     $htmlContent = Get-Content -Path $htmlReport -Raw -Encoding UTF8
     
@@ -1473,11 +1482,10 @@ $ccPsPath     = Join-Path $guiDir "romanOS-ControlCenter.ps1"
 $ccCmdPath    = Join-Path $guiDir "romanOS-ControlCenter.cmd"
 $studioPsPath = Join-Path $guiDir "romanOS-Studio.ps1"
 $studioCmdPath= Join-Path $guiDir "romanOS-Studio.cmd"
-$toolkitPath  = Join-Path $scriptsDir "romanOS-Toolkit.ps1"
 $cleanDrvPath = Join-Path $driversDir "Clean-DriverStore.ps1"
 $critDrvPath  = Join-Path $driversDir "Get-CriticalDrivers.ps1"
 
-if ((Test-Path $ccPsPath) -and (Test-Path $studioPsPath) -and (Test-Path $toolkitPath) -and (Test-Path $cleanDrvPath) -and (Test-Path $critDrvPath)) {
+if ((Test-Path $ccPsPath) -and (Test-Path $studioPsPath) -and (Test-Path $cleanDrvPath) -and (Test-Path $critDrvPath)) {
     # 1. Validación de lanzadores batch locales en scripts/GUI con soporte STA y No-BOM
     Assert-Contract "Assert: Lanzadores romanOS-ControlCenter.cmd y romanOS-Studio.cmd poseen -STA y son No-BOM" {
         $ccCmdOk = (Test-Path $ccCmdPath) -and ((Get-Content -LiteralPath $ccCmdPath -Raw) -match '-STA')

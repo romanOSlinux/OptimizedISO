@@ -179,14 +179,6 @@ PLAN-<NNNN>-<fecha>-<slug>.md
 | 0161 | [PLAN-0161-20261024-transicion-produccion-universal-y-sincronizacion-git.md](PLAN-0161-20261024-transicion-produccion-universal-y-sincronizacion-git.md) | 2026-10-24 | Transición hacia Producción Universal, Saneamiento de Residuos y Sincronización en Git | COMPLETADO |
 | 0162 | [PLAN-0162-20261027-auditoria-profunda-integral-fuentes-oficiales-y-depuracion-lastres.md](PLAN-0162-20261027-auditoria-profunda-integral-fuentes-oficiales-y-depuracion-lastres.md) | 2026-10-27 | Auditoría Profunda Integral del Proyecto contra Fuentes Oficiales, Corrección de Defectos y Depuración de Lastres | COMPLETADO |
 | 0163 | [PLAN-0163-20261027-inteligencia-contextual-so-hardware-control-center-y-modulos.md](PLAN-0163-20261027-inteligencia-contextual-so-hardware-control-center-y-modulos.md) | 2026-10-27 | Auditoría Individual e Inteligencia Contextual (SO + Hardware Conectado) en Scripts del Control Center | COMPLETADO |
-
-
-
-
-
-
-
-
-
 | 0164 | [PLAN-0164-20261030-auditoria-holistica-funcional-y-decomisionamiento-scripts-basura.md](PLAN-0164-20261030-auditoria-holistica-funcional-y-decomisionamiento-scripts-basura.md) | 2026-10-30 | Auditoría Holística de Integridad y Clasificación de Scripts Basura / Redundantes | COMPLETADO |
-| 0165 | [PLAN-0165-20261030-plan-maestro-integral-optimizacion-iso-y-ecosistema.md](PLAN-0165-20261030-plan-maestro-integral-optimizacion-iso-y-ecosistema.md) | 2026-10-30 | Plan Maestro Integral de Ingeniería y Verificación E2E de OptimizedISO | PENDIENTE |
+| 0165 | [PLAN-0165-20261030-plan-maestro-integral-optimizacion-iso-y-ecosistema.md](PLAN-0165-20261030-plan-maestro-integral-optimizacion-iso-y-ecosistema.md) | 2026-10-30 | Plan Maestro Integral de Ingeniería y Verificación E2E de OptimizedISO | EN PROGRESO |
+| 0166 | [PLAN-0166-20261110-limpieza-estructural-decomisionamiento-legacy-y-ordenamiento-repo.md](PLAN-0166-20261110-limpieza-estructural-decomisionamiento-legacy-y-ordenamiento-repo.md) | 2026-11-10 | Limpieza Estructural, Decomisionamiento de Legacy y Ordenamiento del Repositorio | COMPLETADO |

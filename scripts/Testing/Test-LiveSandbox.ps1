@@ -175,18 +175,18 @@ Assert-Test -Title "Modo simulado -WhatIf ejecuta sin excepciones ni elevacion f
     -Condition $whatIfOk `
     -Details "Salida detectó confirmación WhatIf"
 
-# Paridad en Toolkit y Control Center
-$toolkitFile = Join-Path $repoRoot "scripts\Modules\romanOS-Toolkit.ps1"
-$toolkitContent = if (Test-Path $toolkitFile) { [System.IO.File]::ReadAllText($toolkitFile) } else { "" }
-$toolkitHasSandbox = ($toolkitContent -match "Invoke-SandboxModule" -and $toolkitContent -match "Invoke-LiveSandbox")
+# Paridad en Lanzar-romanOS y Control Center
+$launcherFile = Join-Path $repoRoot "Lanzar-romanOS.ps1"
+$launcherContent = if (Test-Path $launcherFile) { [System.IO.File]::ReadAllText($launcherFile) } else { "" }
+$launcherHasSandbox = ($launcherContent -match "Invoke-LiveSandbox\.ps1")
 
 $ccFile = Join-Path $repoRoot "scripts\GUI\romanOS-ControlCenter.ps1"
 $ccContent = if (Test-Path $ccFile) { [System.IO.File]::ReadAllText($ccFile) } else { "" }
 $ccHasSandbox = ($ccContent -match "btnLaunchSandbox" -and $ccContent -match "Invoke-LiveSandbox\.ps1")
 
-Assert-Test -Title "Ecosistema sincronizado: romanOS-Toolkit y Control Center integran Live Sandbox" `
-    -Condition ($toolkitHasSandbox -and $ccHasSandbox) `
-    -Details "Toolkit Integration: $toolkitHasSandbox | Control Center Integration: $ccHasSandbox"
+Assert-Test -Title "Ecosistema sincronizado: Lanzar-romanOS y Control Center integran Live Sandbox" `
+    -Condition ($launcherHasSandbox -and $ccHasSandbox) `
+    -Details "Launcher Integration: $launcherHasSandbox | Control Center Integration: $ccHasSandbox"
 
 # -----------------------------------------------------------------------------
 # RESUMEN DE PRUEBAS

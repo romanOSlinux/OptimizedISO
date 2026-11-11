@@ -138,3 +138,11 @@
 ## 21. Inviolabilidad de Identidad del Host (Host Telemetry Gate & Anti-Log Anchoring)
 - **21.1 Prohibido Inferir SO desde Logs:** Prohibido deducir edición, versión o build del host a partir de `CBS.log`, `DISM.log` o cadenas de paquetes.
 - **21.2 Compuerta Obligatoria:** Ejecutar `& "scripts\Core\Get-HostTelemetry.ps1"` antes de reportar especificaciones del host, certificando los 5 campos: `Caption`, `EditionID`, `DisplayVersion`, `CurrentBuild` y `UBR`.
+
+## 22. Protocolo Anti-Complacencia (Anti-Sycophancy) e Inmutabilidad de Contratos Certificados
+- **22.1 Prohibición de Sesgo de Complacencia ante Consultas Técnicas:** Cuando el usuario formule una duda o hipótesis técnica (ej. *"¿No es X contraproducente para Y?"*), queda TERMINANTEMENTE PROHIBIDO asumir que el código actual está mal o proponer cambiarlo por inercia conversacional.
+- **22.2 Secuencia de Verificación Obligatoria (3 Pasos antes de Responder):**
+  1. Inspeccionar qué implementa realmente el SSOT (`Policy-Engine.ps1` / `Hardware-Engine.ps1`) y su prueba de contrato en `scripts/Testing/`.
+  2. Verificar por qué se diseñó así (planes `docs/plans/PLAN-*.md` y especificaciones oficiales de Microsoft / AMD / Intel).
+  3. Si el diseño actual del repositorio es técnicamente correcto y está respaldado por pruebas de contrato, **defender el diseño con firmeza técnica** y explicar por qué es seguro. **PROHIBIDO** preguntar *"¿Quieres que lo cambiemos?"* sobre un contrato válido.
+- **22.3 Barrera de Mutación Arquitectónica:** Prohibido proponer la alteración de una política certificada en `Hardware-Engine.ps1` o `Policy-Engine.ps1` salvo que se demuestre un fallo empírico reproducible (`ExitCode != 0`, telemetría real en contra o violación de especificación oficial primaria).

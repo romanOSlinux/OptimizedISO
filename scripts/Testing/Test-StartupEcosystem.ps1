@@ -160,13 +160,13 @@ Assert-Test -Title "Integracion y paridad en romanOS-ControlCenter.ps1 (XAML y E
     -Condition $hasCC `
     -Details "Control Center Integration: $hasCC"
 
-# Integración en Toolkit Maestro
-$toolkitPath = Join-Path $repoRoot "scripts\Modules\romanOS-Toolkit.ps1"
-$toolkitContent = if (Test-Path $toolkitPath) { Get-Content $toolkitPath -Raw } else { "" }
-$hasToolkit = ($toolkitContent -match "Invoke-StartupEcosystemModule" -and $toolkitContent -match "Optimize-StartupEcosystem\.ps1")
-Assert-Test -Title "Integracion y paridad en romanOS-Toolkit.ps1 (CLI y Menu Opcion 24)" `
-    -Condition $hasToolkit `
-    -Details "Toolkit Integration: $hasToolkit"
+# Integración en Lanzar-romanOS (Bootstrapper Universal)
+$launcherPath = Join-Path $repoRoot "Lanzar-romanOS.ps1"
+$launcherContent = if (Test-Path $launcherPath) { Get-Content $launcherPath -Raw } else { "" }
+$hasLauncher = ($launcherContent -match "Optimize-StartupEcosystem\.ps1")
+Assert-Test -Title "Integracion y paridad en Lanzar-romanOS.ps1 (Manifiesto Universal)" `
+    -Condition $hasLauncher `
+    -Details "Launcher Integration: $hasLauncher"
 
 # Integración en Debloat Adaptativo
 $debloatPath = Join-Path $repoRoot "scripts\Modules\Win11-Debloat-v3-Adaptive.ps1"

@@ -47,7 +47,7 @@ A diferencia de scripts de optimización destructivos o irreversibles, romanOS o
 | **romanOS Studio** | `scripts/GUI/romanOS-Studio.ps1` | Suite gráfica para diseño visual y configuración de presets de compilación de ISOs. |
 | **Debloat v3 Adaptativo** | `scripts/Modules/Win11-Debloat-v3-Adaptive.ps1` | Eliminación inteligente de bloatware, telemetry tracking y políticas GPO de navegadores. |
 | **Motor de Snapshots** | `scripts/Modules/Manage-SystemSnapshots.ps1` | Respaldo y restauración transaccional atómica con hashes SHA-256. |
-| **Afinidad PCIe e IRQ** | `scripts/Drivers/Optimize-InterruptAffinity.ps1` | Descongestiona el Núcleo 0, eleva prioridad de GPU/NVMe y calibra DPC Steering. |
+| **Afinidad PCIe e IRQ** | `scripts/Modules/Optimize-InterruptAffinity.ps1` | Descongestiona el Núcleo 0, eleva prioridad de GPU/NVMe y calibra DPC Steering. |
 | **Depuración DriverStore** | `scripts/Drivers/Clean-DriverStore.ps1` | Análisis y purga segura de controladores duplicados/obsoletos sin riesgo de pantalla azul. |
 | **Gobernanza de Inicio** | `scripts/Modules/Optimize-StartupEcosystem.ps1` | Afinamiento de servicios a demanda y mitigación de picos de logon (Maintenance Spike). |
 | **Empaquetador Portable** | `scripts/Builder/Build-ProductionPackage.ps1` | Ensambla paquetes portables para USB y genera archivos ZIP con manifiesto SHA-256. |

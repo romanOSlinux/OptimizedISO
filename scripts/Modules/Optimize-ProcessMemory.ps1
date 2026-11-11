@@ -274,7 +274,8 @@ function Invoke-RomanOSMemoryTrim {
 
                 if (-not $Silent) {
                     if ($trimmed -and $reclaimedMB -gt 0) {
-                        Write-Host ("  [OK] {0,-26} (PID {1,-5}) : {2,6} MB -> {3,6} MB | -{4,6} MB ({5,4}%)" -f $pName, $procId, $initMB, $finalMB, $reclaimedMB, $percent) -ForegroundColor Green
+                        $finalTag = if ($finalMB -eq 0) { "0,00 MB (Standby PLM)" } else { "$finalMB MB" }
+                        Write-Host ("  [OK] {0,-26} (PID {1,-5}) : {2,6} MB -> {3,-21} | -{4,6} MB ({5,4}%)" -f $pName, $procId, $initMB, $finalTag, $reclaimedMB, $percent) -ForegroundColor Green
                     } else {
                         Write-Host ("  [--] {0,-26} (PID {1,-5}) : {2,6} MB -> {3,6} MB | En reposo optimo" -f $pName, $procId, $initMB, $finalMB) -ForegroundColor Gray
                     }

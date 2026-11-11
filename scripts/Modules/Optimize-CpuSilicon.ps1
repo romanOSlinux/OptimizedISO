@@ -182,17 +182,17 @@ if ($Action -eq "Optimize") {
         # 4.2 Calibración de Core Parking
         try {
             # Subgrupo Procesador (54533251-82be-4824-96c1-47b60b740d00)
-            # Min Cores (0cc0ba11-302a-4307-ac84-2916ced570f4)
-            # Max Cores (ea062031-0e34-4ff1-9b6d-eb10593ac08f)
+            # Min Cores (0cc5b647-c1df-4637-891a-dec35c318583 / CPMINCORES)
+            # Max Cores (ea062031-0e34-4ff1-9b6d-eb1059334028 / CPMAXCORES)
             if ($policy.CoreParkingPolicy -eq 'UnparkAll') {
-                & powercfg /setacvalueindex scheme_current 54533251-82be-4824-96c1-47b60b740d00 0cc0ba11-302a-4307-ac84-2916ced570f4 100 2>&1 | Out-Null
-                & powercfg /setacvalueindex scheme_current 54533251-82be-4824-96c1-47b60b740d00 ea062031-0e34-4ff1-9b6d-eb10593ac08f 100 2>&1 | Out-Null
+                & powercfg /setacvalueindex scheme_current 54533251-82be-4824-96c1-47b60b740d00 0cc5b647-c1df-4637-891a-dec35c318583 100 2>&1 | Out-Null
+                & powercfg /setacvalueindex scheme_current 54533251-82be-4824-96c1-47b60b740d00 ea062031-0e34-4ff1-9b6d-eb1059334028 100 2>&1 | Out-Null
                 $appliedChanges++
                 Write-Host "  [OK] Core Unparking al 100% configurado en corriente alterna." -ForegroundColor Green
             } elseif ($policy.CoreParkingPolicy -eq 'AsymmetricX3D_50Percent') {
                 # Para X3D asimétrico: permitir que el 50% de los núcleos se estacionen (el CCD de frecuencia)
-                & powercfg /setacvalueindex scheme_current 54533251-82be-4824-96c1-47b60b740d00 0cc0ba11-302a-4307-ac84-2916ced570f4 50 2>&1 | Out-Null
-                & powercfg /setacvalueindex scheme_current 54533251-82be-4824-96c1-47b60b740d00 ea062031-0e34-4ff1-9b6d-eb10593ac08f 100 2>&1 | Out-Null
+                & powercfg /setacvalueindex scheme_current 54533251-82be-4824-96c1-47b60b740d00 0cc5b647-c1df-4637-891a-dec35c318583 50 2>&1 | Out-Null
+                & powercfg /setacvalueindex scheme_current 54533251-82be-4824-96c1-47b60b740d00 ea062031-0e34-4ff1-9b6d-eb1059334028 100 2>&1 | Out-Null
                 $appliedChanges++
                 Write-Host "  [OK] Core Parking al 50% configurado para priorizar CCD con 3D V-Cache." -ForegroundColor Green
             } else {

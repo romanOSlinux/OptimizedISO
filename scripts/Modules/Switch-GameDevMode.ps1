@@ -128,8 +128,8 @@ $script:IsApuUmaActive = [bool]($script:HardwareProfile -and $script:HardwarePro
 # 2. LISTAS MAESTRAS Y BLINDAJE INVIOLABLE (ANTI-CHEAT Y HARDWARE)
 # -----------------------------------------------------------------------------
 # Servicios Hyper-V y Contenedores (Orden de parada inverso / orden de inicio directo)
-$script:HyperVServicesStopOrder  = @('CmService', 'vmcompute', 'HvHost', 'HNS', 'vmms', 'nvagent')
-$script:HyperVServicesStartOrder = @('HvHost', 'vmcompute', 'HNS', 'vmms', 'CmService', 'nvagent')
+$script:HyperVServicesStopOrder  = @('CmService', 'vmcompute', 'HvHost', 'HNS', 'nvagent', 'vmms')
+$script:HyperVServicesStartOrder = @('HvHost', 'vmcompute', 'nvagent', 'HNS', 'vmms', 'CmService')
 
 # Servicios No Esenciales Pausables en Gaming (Reduccion de Ruido ETW, I/O y CPU)
 $script:BackgroundServices = @(
@@ -157,7 +157,7 @@ $script:InviolableComponents = [System.Collections.Generic.HashSet[string]]::new
     'CryptSvc', 'mpssvc', 'BFE', 'AppXSvc', 'ClipSVC', 'StateRepository',
     # Controladores Graficos (AMD, NVIDIA, Intel) & Compositor DWM
     'AMDRSServ', 'AMDRSSrcExt', 'RadeonSoftware', 'AMDNoiseSuppression',
-    'nvagent', 'NvContainerLocalSystem', 'NVDisplay.ContainerLocalSystem',
+    'NvContainerLocalSystem', 'NVDisplay.ContainerLocalSystem',
     'dwm', 'explorer', 'sihost', 'fontdrvhost',
     # Pila de Audio Universal y Perifericos de Sonido
     'Audiosrv', 'AudioEndpointBuilder', 'RtkAudioUniversalService', 'RtkAudUService64', 'usbaudio',
@@ -197,8 +197,23 @@ function Get-SystemMemoryMetrics {
 }
 
 function Save-ServiceSnapshot {
+    # Si ya existe una instantanea activa de Modo Juego sin restaurar, preservarla para no sobrescribir
+    # el estado original de los servicios con el estado ya detenido al pulsar Modo Juego dos veces seguidas.
+    if (Test-Path $script:StateFilePath) {
+        try {
+            $existing = [System.IO.File]::ReadAllText($script:StateFilePath, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
+            if ($existing -and $existing.'__GameModeActive' -eq $true) {
+                return
+            }
+        } catch {
+            Write-Verbose "Instantanea previa no legible, generando una nueva: $($_.Exception.Message)"
+        }
+    }
+
     $allTargets = $script:HyperVServicesStopOrder + $script:BackgroundServices
-    $snapshot = @{}
+    $snapshot = @{
+        '__GameModeActive' = $true
+    }
     
     foreach ($svcName in $allTargets) {
         $svc = Get-Service -Name $svcName -ErrorAction SilentlyContinue
@@ -279,8 +294,16 @@ function Stop-ServiceSafely {
     if ($svc.Status -eq 'Running') {
         if ($PSCmdlet.ShouldProcess("Servicio $ServiceName", "Detener")) {
             try {
+                # HNS y nvagent tienen triggers RPC DEMAND_START que se reactivan mutuamente si siguen en Manual.
+                # Se deshabilita su StartType temporalmente antes de detenerlos y se restaura en Modo Normal.
+                if ($ServiceName -in @('HNS', 'nvagent')) {
+                    Set-Service -Name $ServiceName -StartupType Disabled -ErrorAction SilentlyContinue
+                }
                 Stop-Service -Name $ServiceName -Force -ErrorAction Stop
-                $svc.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(5))
+                $svc.Refresh()
+                if ($svc.Status -ne 'Stopped') {
+                    $svc.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(5))
+                }
                 return $true
             } catch {
                 Write-SubStep ("Fallo al pausar {0}: {1}" -f $ServiceName, $_.Exception.Message)
@@ -534,13 +557,13 @@ if ($Mode -eq "Game") {
             & powercfg /setacvalueindex scheme_current SUB_PROCESSOR PROCTHROTTLEMAX $hwPolicy.ProcThrottleMaxPercent 2>&1 | Out-Null
             & powercfg /setacvalueindex scheme_current SUB_PROCESSOR 36687f9e-e3a5-4dbf-b1dc-15eb381c6863 $hwPolicy.EnergyPerformancePreference 2>&1 | Out-Null
 
-            # Core Parking Adaptativo segun silicio
+            # Core Parking Adaptativo segun silicio (CPMINCORES: 0cc5b647-c1df-4637-891a-dec35c318583 | CPMAXCORES: ea062031-0e34-4ff1-9b6d-eb1059334028)
             if ($hwPolicy.CoreParkingPolicy -eq 'UnparkAll') {
-                & powercfg /setacvalueindex scheme_current 54533251-82be-4824-96c1-47b60b740d00 0cc0ba11-302a-4307-ac84-2916ced570f4 100 2>&1 | Out-Null
-                & powercfg /setacvalueindex scheme_current 54533251-82be-4824-96c1-47b60b740d00 ea062031-0e34-4ff1-9b6d-eb10593ac08f 100 2>&1 | Out-Null
+                & powercfg /setacvalueindex scheme_current 54533251-82be-4824-96c1-47b60b740d00 0cc5b647-c1df-4637-891a-dec35c318583 100 2>&1 | Out-Null
+                & powercfg /setacvalueindex scheme_current 54533251-82be-4824-96c1-47b60b740d00 ea062031-0e34-4ff1-9b6d-eb1059334028 100 2>&1 | Out-Null
             } elseif ($hwPolicy.CoreParkingPolicy -eq 'AsymmetricX3D_50Percent') {
-                & powercfg /setacvalueindex scheme_current 54533251-82be-4824-96c1-47b60b740d00 0cc0ba11-302a-4307-ac84-2916ced570f4 50 2>&1 | Out-Null
-                & powercfg /setacvalueindex scheme_current 54533251-82be-4824-96c1-47b60b740d00 ea062031-0e34-4ff1-9b6d-eb10593ac08f 100 2>&1 | Out-Null
+                & powercfg /setacvalueindex scheme_current 54533251-82be-4824-96c1-47b60b740d00 0cc5b647-c1df-4637-891a-dec35c318583 50 2>&1 | Out-Null
+                & powercfg /setacvalueindex scheme_current 54533251-82be-4824-96c1-47b60b740d00 ea062031-0e34-4ff1-9b6d-eb1059334028 100 2>&1 | Out-Null
             }
             & powercfg /setactive scheme_current 2>&1 | Out-Null
 
@@ -564,7 +587,13 @@ if ($Mode -eq "Game") {
         Write-Host ""
         Write-Host "  ===============================================================" -ForegroundColor Green
         Write-Host "  [OK] MODO JUEGO ACTIVADO EXITOSAMENTE (romanOS Game Optimizer)" -ForegroundColor Green
-        $finalPoolLabel = if ($script:IsApuUmaActive) { "Pool optimo para Juegos y VRAM APU" } else { "Pool optimo para Juegos y Sistema" }
+        $finalPoolLabel = if ($finalMem.FreeGB -lt 1.5) {
+            "RAM libre baja - Se recomienda cerrar apps pesadas"
+        } elseif ($script:IsApuUmaActive) {
+            "Pool optimo para Juegos y VRAM APU"
+        } else {
+            "Pool optimo para Juegos y Sistema"
+        }
         Write-Host ("  RAM Libre Actual    : {0,5} GB ({1})" -f $finalMem.FreeGB, $finalPoolLabel) -ForegroundColor Yellow
         Write-Host "  Latencia DPC de Red : Optimizada (vmswitch.sys desactivado / <500 us)" -ForegroundColor Cyan
         Write-Host "  Planificador Kernel : MMCSS SystemResponsiveness = 10 | GPU Priority = 8" -ForegroundColor Green
@@ -611,14 +640,21 @@ if ($Mode -in @('Normal', 'Restore', 'Dev')) {
     $startedHv = 0
     foreach ($svcName in $script:HyperVServicesStartOrder) {
         $shouldStart = $true
+        $targetStartup = "Manual"
         if ($savedSnapshot -and $savedSnapshot.$svcName) {
+            if ($savedSnapshot.$svcName.StartType -and $savedSnapshot.$svcName.StartType -ne 'Disabled') {
+                $targetStartup = $savedSnapshot.$svcName.StartType
+            }
             if ($savedSnapshot.$svcName.Status -eq 'Stopped' -and $savedSnapshot.$svcName.StartType -eq 'Disabled') {
+                $shouldStart = $false
+            } elseif ($savedSnapshot.$svcName.Status -ne 'Running') {
+                Set-Service -Name $svcName -StartupType $targetStartup -ErrorAction SilentlyContinue
                 $shouldStart = $false
             }
         }
         
         if ($shouldStart) {
-            if (Start-ServiceSafely -ServiceName $svcName -TargetStartType "Manual") {
+            if (Start-ServiceSafely -ServiceName $svcName -TargetStartType $targetStartup) {
                 $startedHv++
                 if (-not $Quiet) { Write-OK "Servicio restaurado: $svcName" }
             }
@@ -707,6 +743,10 @@ if ($Mode -in @('Normal', 'Restore', 'Dev')) {
         if (-not $Quiet) { Write-OK "Gobernador de energia y scheduler restaurados al estandar oficial de Windows (Plan Equilibrado, EPP=33, Win32Priority=2)." }
     } catch {
         if (-not $Quiet) { Write-Warn "No se pudo restaurar gobernador de energia: $($_.Exception.Message)" }
+    }
+
+    if (Test-Path $script:StateFilePath) {
+        Remove-Item -Path $script:StateFilePath -Force -ErrorAction SilentlyContinue
     }
     
     if (-not $Quiet) {
