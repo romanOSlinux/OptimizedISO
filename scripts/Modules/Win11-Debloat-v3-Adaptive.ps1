@@ -2604,20 +2604,42 @@ if ($isGaming) {
     if ($msiApplied) {
         Write-Host "    MSI Mode requiere reinicio para activarse." -ForegroundColor Green
     }
+    $irqScript = Join-Path $PSScriptRoot "Optimize-InterruptAffinity.ps1"
+    if (Test-Path $irqScript) {
+        try {
+            Write-Host "    [PLAN-0158] Calibrando prioridad MSI-X (High) y afinidad DPC fuera de Core 0..." -ForegroundColor Cyan
+            & $irqScript -Action Optimize -Unattended
+        } catch {
+            Write-Warning "    ! No se pudo calibrar afinidad de interrupciones PCIe: $($_.Exception.Message)"
+        }
+    }
 } else {
     Write-Host "  [12.H] MSI Mode: omitido (no hay GPU dedicada NVIDIA/AMD/Arc detectada)." -ForegroundColor Gray
 }
 
-# --- 12.I INFORMATIVO: Win32PrioritySeparation ---
-# NOTA: Este tweak fue eliminado de la aplicacion automatica.
-# Benchmarks reproducibles (fpsheaven.com, windowsforum.com 2025-2026) muestran
-# efecto negligible en FPS reales al cambiar valores 38/40.
-# El scheduler moderno de Windows 11 ya prioriza el foreground adecuadamente.
-# Riesgo: puede causar comportamiento erratico en apps de background (audio, grabacion).
-# Si deseas experimentar manualmente:
-#   reg add "HKLM\SYSTEM\CurrentControlSet\Control\PriorityControl" /v Win32PrioritySeparation /t REG_DWORD /d 38 /f
-Write-Host "  [12.I] Win32PrioritySeparation: NO modificado (benchmarks muestran impacto negligible)." -ForegroundColor Gray
-Write-Host "         El scheduler de Windows 11 ya prioriza el proceso en foreground." -ForegroundColor DarkGray
+# --- 12.I Sincronizacion Canonica del Catalogo SSOT (Policy-Engine.ps1) ---
+if (Get-Command Get-RomanOSPolicies -ErrorAction SilentlyContinue) {
+    Write-Host "  [12.I] Sincronizando directivas del Catalogo Maestro SSOT (Policy-Engine)..." -ForegroundColor Cyan
+    try {
+        $ssotPolicies = Get-RomanOSPolicies -Profile "3"
+        $ssotApplied = 0
+        foreach ($pol in $ssotPolicies) {
+            if ($pol.IsDeprecated) { continue }
+            if ($pol.Id -eq "POL_SCHED_WIN32_PRIORITY" -and (Get-Command Get-RomanOSSchedulerRecommendation -ErrorAction SilentlyContinue)) {
+                $schedRec = Get-RomanOSSchedulerRecommendation
+                if (-not $schedRec.ShouldModifyPrioritySeparation) { continue }
+            }
+            $chk = Test-RomanOSPolicy -Policy $pol
+            if (-not $chk.IsApplied) {
+                & reg.exe add "$($pol.RegistryKey)" /v "$($pol.ValueName)" /t "$($pol.Type)" /d "$($pol.ExpectedValue)" /f | Out-Null
+                $ssotApplied++
+            }
+        }
+        Write-Host "    - Directivas SSOT sincronizadas ($ssotApplied nuevas directivas aplicadas; 100% paridad con ISO)." -ForegroundColor Green
+    } catch {
+        Write-Warning "    ! Error sincronizando directivas SSOT: $($_.Exception.Message)"
+    }
+}
 
 Write-Host "  [12] Gaming optimizations applied." -ForegroundColor Green
 

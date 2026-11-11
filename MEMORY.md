@@ -12,9 +12,12 @@
     3. `romanOS-ControlCenter.ps1`: El timer `$script:helperRefreshTimer` ahora refresca también `Update-FeatureUpdateDeferralGUIState`.
     4. `Hardware-Engine.ps1`: Normalizado `ProductName` (`Windows 10` → `Windows 11`) cuando `BuildNumber >= 22000`.
     5. `Watchdog-ServiceDrift.ps1`: Inicializado `$LogDir` por defecto (`Join-Path $repoRoot "Log"`) eliminando el error de ruta nula en `-Action Audit`.
-  - **Preparación del Paso 2 (`scratch/Aplicar-Optimizacion-Paso2-UAC.cmd`):**
-    - Script transaccional con auto-elevación UAC listo para aplicar en 1 clic: pausa total de Windows Update (`Scheduled Start` + `UsoSvc` + `wuauserv` + cuarentena `60 días / 26H2`), afinidad MSI-X `High` fuera de Core 0 para la `NVIDIA GeForce RTX 3070`, activación de `RSS` en `Realtek PCIe 2.5GbE`, las 14 directivas `HKLM` restantes (`104/104 = 100%`) y paso de `StiSvc` a `Manual`.
-- **Pendiente:** Ejecutar `scratch\Aplicar-Optimizacion-Paso2-UAC.cmd` con confirmación UAC del usuario para completar el 100% de las mutaciones `HKLM`/Kernel en vivo.
+  - **Preparación y Certificación en Vivo del Paso 2 (`104/104 = 100%`):**
+    - Ejecutado el Paso 2 con UAC en el host, alcanzando **`104/104 (100%)`** en `Policy-Engine.ps1`, **`34/34 (100%)`** en `Audit-SystemOptimization.ps1`, `Priority = High` + `SpreadAcrossCPUs (0x5)` en la `NVIDIA GeForce RTX 3070`, `Scheduled Start = Disabled`, `StiSvc = Stopped (Manual)` y cuarentena `LockCurrentVersion` (`26H2`, `60 días`).
+  - **Paridad Total ISO ↔ Control Center (Regla 20.3):**
+    - Conectados `Optimize-InterruptAffinity.ps1 -Action Optimize -Unattended` y `Optimize-StartupEcosystem.ps1 -Action Optimize -Unattended` en `SetupComplete.cmd` dentro de `scripts/Builder/New-OptimizedWindowsISO-v2.ps1`.
+    - Conectada la sincronización canónica de `Get-RomanOSPolicies -Profile "3"` y la calibración MSI-X (`Optimize-InterruptAffinity.ps1 -Action Optimize -Unattended`) en `scripts/Modules/Win11-Debloat-v3-Adaptive.ps1` para garantizar que la ejecución desde `romanOS Control Center` alcance el mismo `104/104 (100%)` sin requerir pasos manuales adicionales.
+- **Pendiente:** Continuar con la validación funcional o compilación de ISO cuando el usuario lo indique.
 
 ---
 

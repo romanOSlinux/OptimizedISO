@@ -5727,6 +5727,18 @@ reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProf
 reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile" /v SystemResponsiveness /t REG_DWORD /d 0 /f >> "%LOG%" 2>&1
 
 REM ===========================================================
+REM Calibracion Automatica de Afinidad PCIe/IRQ y Gobernanza de Inicio (PLAN-0158/0159)
+REM ===========================================================
+if exist "%SCRIPTS_DIR%\Optimize-InterruptAffinity.ps1" (
+    echo [%DATE% %TIME%] Calibrando prioridad MSI-X y afinidad de interrupciones PCIe... >> "%LOG%"
+    "%PS%" -NoProfile -ExecutionPolicy Bypass -File "%SCRIPTS_DIR%\Optimize-InterruptAffinity.ps1" -Action Optimize -Unattended >> "%LOG%" 2>&1
+)
+if exist "%SCRIPTS_DIR%\Optimize-StartupEcosystem.ps1" (
+    echo [%DATE% %TIME%] Optimizando ecosistema de inicio y servicios a demanda... >> "%LOG%"
+    "%PS%" -NoProfile -ExecutionPolicy Bypass -File "%SCRIPTS_DIR%\Optimize-StartupEcosystem.ps1" -Action Optimize -Unattended >> "%LOG%" 2>&1
+)
+
+REM ===========================================================
 REM Deshabilitar Telemetria y Diagnosticos del Kernel (Universal - Todos los Perfiles) (PLAN-0061)
 REM ===========================================================
 echo [%DATE% %TIME%] Deshabilitando telemetria base de Microsoft (DiagTrack)... >> "%LOG%"
