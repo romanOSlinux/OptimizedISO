@@ -13,8 +13,11 @@ param(
     [object]$ExpectedBlockOneDrive = $false,
     [switch]$Quiet,
     [switch]$PassThru,
-    [switch]$SkipElevation
+    [switch]$SkipElevation,
+    [switch]$Unattended
 )
+
+if ($Unattended) { $Quiet = $true }
 
 # Normalizacion tolerante a invocaciones CLI (string 'false'/'true' o int 0/1)
 $ExpectedBlockOneDrive = if ($ExpectedBlockOneDrive -is [bool]) { $ExpectedBlockOneDrive } else { ($ExpectedBlockOneDrive -as [string]) -match '^(true|1)$' }

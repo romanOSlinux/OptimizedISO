@@ -1599,6 +1599,51 @@ if ((Test-Path $vmDeployPs) -and (Test-Path $vmDeployCmd) -and (Test-Path $vmWat
 
 
 # ==============================================================================
+# CONTRATO 51: Paridad Arquitectónica SSOT y Contrato CLI Unattended (PLAN-0166)
+# ==============================================================================
+Write-ContractHeader "CTR-51" "Architecture-SSOT-Parity" "Validación de Contrato CLI Unattended (23/23 Módulos) y Paridad SSOT en Builder/Debloat"
+
+# 1. Contrato CLI Unattended en el 100% de los módulos
+$allModules = Get-ChildItem -Path $scriptsDir -Filter *.ps1
+$modulesMissingUnattended = @($allModules | Where-Object {
+    $c = Get-Content $_.FullName -Raw
+    $ast = [System.Management.Automation.Language.Parser]::ParseInput($c, [ref]$null, [ref]$null)
+    $hasUnattended = $false
+    if ($ast.ParamBlock) {
+        $hasUnattended = ($ast.ParamBlock.Parameters | Where-Object { $_.Name.VariablePath.UserPath -eq "Unattended" }) -ne $null
+    }
+    -not $hasUnattended
+})
+
+Assert-Contract "Assert: 100% de los módulos en scripts/Modules implementan formalmente [switch]`$Unattended" {
+    return ($modulesMissingUnattended.Count -eq 0)
+} -ExpectedState "0 módulos sin -Unattended" -DetailMessage "Faltantes: $(if($modulesMissingUnattended.Count -gt 0){ $modulesMissingUnattended.Name -join ', ' } else { 'Ninguno (23/23 OK)' })"
+
+# 2. Función canónica Invoke-RomanOSPolicySync en Policy-Engine
+if (-not (Get-Command "Invoke-RomanOSPolicySync" -ErrorAction SilentlyContinue)) {
+    $polEngineScript = Join-Path $coreDir "Policy-Engine.ps1"
+    if (Test-Path $polEngineScript) { . $polEngineScript }
+}
+$hasPolicySync = (Get-Command "Invoke-RomanOSPolicySync" -ErrorAction SilentlyContinue) -ne $null
+Assert-Contract "Assert: Policy-Engine.ps1 exporta la función canónica Invoke-RomanOSPolicySync" {
+    return $hasPolicySync
+} -ExpectedState "Invoke-RomanOSPolicySync disponible" -DetailMessage "Command present: $hasPolicySync"
+
+# 3. Alineación de SystemResponsiveness en Builder y Debloat contra SSOT (10)
+$builderPath = Join-Path $builderDir "New-OptimizedWindowsISO-v2.ps1"
+$builderContent = Get-Content -Path $builderPath -Raw
+$builderHasSysResp0 = ($builderContent -match '/v\s+SystemResponsiveness\s+/t\s+REG_DWORD\s+/d\s+0\b' -or $builderContent -match 'Name\s*=\s*"SystemResponsiveness"\s*\r?\n\s*Type\s*=\s*"REG_DWORD"\s*\r?\n\s*Data\s*=\s*"0"')
+
+$debloatPath = Join-Path $scriptsDir "Win11-Debloat-v3-Adaptive.ps1"
+$debloatContent = Get-Content -Path $debloatPath -Raw
+$debloatHasSysResp0 = ($debloatContent -match "Set-Reg\s+`$mmProfileKey\s+'SystemResponsiveness'\s+0\b")
+
+Assert-Contract "Assert: Builder y Debloat no configuran SystemResponsiveness = 0 en conflicto con SSOT (10)" {
+    return (-not $builderHasSysResp0 -and -not $debloatHasSysResp0)
+} -ExpectedState "Cero escrituras conflictivas de SystemResponsiveness=0" -DetailMessage "BuilderSysResp0: $builderHasSysResp0 | DebloatSysResp0: $debloatHasSysResp0"
+
+
+# ==============================================================================
 # EVALUACION FINAL DE CONTRATOS FUNCIONALES
 # ==============================================================================
 Write-Host "`n==========================================================================" -ForegroundColor Cyan

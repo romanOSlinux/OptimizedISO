@@ -37,7 +37,8 @@ param(
     [switch]$NoColor,
     [switch]$Quiet,
     [switch]$PassThru,
-    [switch]$SkipElevation
+    [switch]$SkipElevation,
+    [switch]$Unattended
 )
 
 # Normalizacion tolerante a invocaciones CLI (string 'false'/'true' o int 0/1)

@@ -5724,7 +5724,7 @@ reg add "HKLM\SYSTEM\CurrentControlSet\Control\PriorityControl" /v Win32Priority
 REM Adaptabilidad topologica: en CPUs asimetricas (Intel Hybrid / AMD Dual-CCD X3D) preservar default 2 para Thread Director y CPPC (PLAN-0116)
 "%PS%" -NoProfile -ExecutionPolicy Bypass -Command "& { try { if (Test-Path '%WINDIR%\Setup\Scripts\Core\Hardware-Engine.ps1') { . '%WINDIR%\Setup\Scripts\Core\Hardware-Engine.ps1'; `$rec = Get-RomanOSSchedulerRecommendation; if (-not `$rec.ShouldModifyPrioritySeparation) { Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\PriorityControl' -Name 'Win32PrioritySeparation' -Value `$rec.RecommendedValue -Type DWord -Force } } } catch { Write-Warning \"Error evaluando topologia de procesador: `$($_.Exception.Message)\" } }" >> "%LOG%" 2>&1
 reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile" /v NoLazyMode /t REG_DWORD /d 1 /f >> "%LOG%" 2>&1
-reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile" /v SystemResponsiveness /t REG_DWORD /d 0 /f >> "%LOG%" 2>&1
+reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile" /v SystemResponsiveness /t REG_DWORD /d 10 /f >> "%LOG%" 2>&1
 
 REM ===========================================================
 REM Calibracion Automatica de Afinidad PCIe/IRQ y Gobernanza de Inicio (PLAN-0158/0159)
@@ -7777,7 +7777,7 @@ if ($wimFile) {
                                             Path = "HKLM\OfflineSoftware\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile"
                                             Name = "SystemResponsiveness"
                                             Type = "REG_DWORD"
-                                            Data = "0"
+                                            Data = "10"
                                         }
                                         # Neutralizacion Quirurgica de Search Highlights y Bing en SOFTWARE hive (PLAN-0055)
                                         @{

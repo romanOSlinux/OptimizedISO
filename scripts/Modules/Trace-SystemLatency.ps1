@@ -37,7 +37,8 @@ param(
 
     [switch]$Continuous,
     [switch]$ExportReport,
-    [switch]$SkipElevation
+    [switch]$SkipElevation,
+    [switch]$Unattended
 )
 
 # =============================================================================

@@ -18,8 +18,11 @@ param(
     [ValidateSet("Toggle", "Enable", "Disable", "Status")]
     [string]$Action = "Toggle",
     [switch]$Quiet,
-    [switch]$PassThru
+    [switch]$PassThru,
+    [switch]$Unattended
 )
+
+if ($Unattended) { $Quiet = $true }
 
 # -----------------------------------------------------------------------------
 # 1. RESOLUCIÓN DE RUTAS Y CARGA DEL SSOT

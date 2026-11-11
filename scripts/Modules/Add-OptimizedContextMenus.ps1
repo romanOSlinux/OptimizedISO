@@ -46,8 +46,11 @@ param(
     [ValidateSet("Auto", "AllUsers", "CurrentUser")]
     [string]$Scope = "Auto",
     [switch]$Quiet,
-    [switch]$RestartExplorer
+    [switch]$RestartExplorer,
+    [switch]$Unattended
 )
+
+if ($Unattended) { $Quiet = $true }
 
 # -----------------------------------------------------------------------------
 # 0. CONFIGURACIÓN DE ENTORNO Y ELEVACIÓN UAC

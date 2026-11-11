@@ -1,3 +1,23 @@
+## [2026-11-11T20:26:00-03:00] Arquitectura y Paridad SSOT: Función Canónica Invoke-RomanOSPolicySync, Contrato CLI -Unattended Universal (23/23) y Blindaje MMCSS (SystemResponsiveness = 10)
+
+- **Archivos Modificados:** `scripts/Core/Policy-Engine.ps1`, `scripts/Builder/New-OptimizedWindowsISO-v2.ps1`, `scripts/Modules/Win11-Debloat-v3-Adaptive.ps1`, `scripts/Modules/Add-OptimizedContextMenus.ps1`, `scripts/Modules/Audit-FreshInstallFootprint.ps1`, `scripts/Modules/Audit-SystemOptimization.ps1`, `scripts/Modules/Desktop-Helpers.ps1`, `scripts/Modules/Invoke-WindowsSecurityHardening.ps1`, `scripts/Modules/PostInstall-Diagnostics.ps1`, `scripts/Modules/Trace-SystemLatency.ps1`, `scripts/Testing/Test-FunctionalContracts.ps1`, `MEMORY.md`.
+- **Hitos Logrados:**
+  - **Bloque 1 (Sincronización Canónica y Erradicación de Conflictos de Registro):**
+    - Implementada la función pública `Invoke-RomanOSPolicySync` en `Policy-Engine.ps1`, que aplica de forma transaccional y declarativa las 104 directivas del SSOT con salvaguarda de topología de CPU y soporte `-WhatIf` / `-VerboseOutput`.
+    - Refactorizado `Win11-Debloat-v3-Adaptive.ps1` para consumir `Invoke-RomanOSPolicySync`, eliminando bucles duplicados de registro.
+    - Erradicado el conflicto histórico de `SystemResponsiveness = 0`: alineado a `10` en `New-OptimizedWindowsISO-v2.ps1` (`SetupComplete.cmd` y colmena offline) y `Win11-Debloat-v3-Adaptive.ps1`, respetando la especificación oficial de MMCSS (Microsoft Learn) y garantizando paridad total con `Policy-Engine.ps1` y `Switch-GameDevMode.ps1`.
+  - **Bloque 2 (Contrato CLI Uniforme 23/23 Módulos con `-Unattended`):**
+    - Implementado el parámetro formal `[switch]$Unattended` en los 7 módulos que carecían de él (`Add-OptimizedContextMenus.ps1`, `Audit-FreshInstallFootprint.ps1`, `Audit-SystemOptimization.ps1`, `Desktop-Helpers.ps1`, `Invoke-WindowsSecurityHardening.ps1`, `PostInstall-Diagnostics.ps1`, `Trace-SystemLatency.ps1`). Ahora el 100% (23/23) de los módulos en `scripts/Modules/` cumple el estándar no-interactivo.
+  - **Bloque 3 (Certificación Automatizada de Paridad - Contrato CTR-51):**
+    - Añadido `CTR-51` en `Test-FunctionalContracts.ps1` auditando: 1) 23/23 módulos con `-Unattended`, 2) disponibilidad de `Invoke-RomanOSPolicySync`, 3) ausencia de escrituras conflictivas de `SystemResponsiveness = 0`.
+    - Verificación 100% PASS:
+      * `Test-FunctionalContracts.ps1`: **119 / 119 PASS (100%, ExitCode = 0)**
+      * `Test-OptimizedISO-v2.ps1`: **655 / 655 PASS (100%, ExitCode = 0)**
+      * `Invoke-RomanOSHarness.ps1`: **14 / 14 PASS (100%, ExitCode = 0)**
+- **Pendiente:** Probar en vivo las acciones del Control Center o proceder con la compilación de la ISO según las prioridades del usuario.
+
+---
+
 ## [2026-11-10T21:41:00-03:00] Diagnóstico Empírico del SO en Vivo, Blindaje de Windows Update en Control Center (Paso 1) y Preparación de Optimización UAC (Paso 2)
 
 - **Archivos Modificados:** `scripts/Core/Hardware-Engine.ps1`, `scripts/Core/Policy-Engine.ps1`, `scripts/GUI/romanOS-ControlCenter.ps1`, `scripts/Modules/Watchdog-ServiceDrift.ps1`, `MEMORY.md`.

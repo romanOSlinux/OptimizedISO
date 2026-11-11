@@ -46,8 +46,11 @@ param(
     [switch]$ShowReport,
     [switch]$NonInteractive,
     [switch]$PassThru,
-    [switch]$SkipElevation
+    [switch]$SkipElevation,
+    [switch]$Unattended
 )
+
+if ($Unattended) { $NonInteractive = $true }
 
 # -----------------------------------------------------------------------------
 # 0. CONFIGURACION DE ENTORNO, BYPASS Y AUTO-ELEVACION UAC
@@ -72,6 +75,7 @@ if (-not $isAdmin -and ($ApplySafeHardening -or $ApplyStrictHardening) -and -not
         if ($OutputDir) { $argList += @('-OutputDir', $OutputDir) }
         if ($ShowReport) { $argList += '-ShowReport' }
         if ($NonInteractive) { $argList += '-NonInteractive' }
+        if ($Unattended) { $argList += '-Unattended' }
         
         try {
             Start-Process -FilePath "powershell.exe" -ArgumentList $argList -Verb RunAs -ErrorAction Stop

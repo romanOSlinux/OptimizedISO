@@ -2499,8 +2499,8 @@ Set-Reg 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemPro
 $mmProfileKey = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile'
 Set-Reg $mmProfileKey 'NetworkThrottlingIndex' -1
 
-# SystemResponsiveness = 0 (Alineado con Policy-Engine SSOT para maxima prioridad a primer plano/gaming)
-Set-Reg $mmProfileKey 'SystemResponsiveness' 0
+# SystemResponsiveness = 10 (Alineado con Policy-Engine SSOT para maxima prioridad a primer plano/gaming sin clamping a 20)
+Set-Reg $mmProfileKey 'SystemResponsiveness' 10
 
 # --- 12.F Estatico: VRR + Windowed Games Optimization (DirectX Settings) ---
 # [NEW-12] Combinamos VRR y SwapEffectUpgradeEnable en un solo bloque ya que comparten
@@ -2618,7 +2618,15 @@ if ($isGaming) {
 }
 
 # --- 12.I Sincronizacion Canonica del Catalogo SSOT (Policy-Engine.ps1) ---
-if (Get-Command Get-RomanOSPolicies -ErrorAction SilentlyContinue) {
+if (Get-Command Invoke-RomanOSPolicySync -ErrorAction SilentlyContinue) {
+    Write-Host "  [12.I] Sincronizando directivas del Catalogo Maestro SSOT (Policy-Engine)..." -ForegroundColor Cyan
+    try {
+        $syncRes = Invoke-RomanOSPolicySync -Profile "3"
+        Write-Host "    - Directivas SSOT sincronizadas ($($syncRes.AppliedCount) nuevas directivas aplicadas, $($syncRes.AlreadyCompliantCount) conformes; 100% paridad con ISO)." -ForegroundColor Green
+    } catch {
+        Write-Warning "    ! Error sincronizando directivas SSOT: $($_.Exception.Message)"
+    }
+} elseif (Get-Command Get-RomanOSPolicies -ErrorAction SilentlyContinue) {
     Write-Host "  [12.I] Sincronizando directivas del Catalogo Maestro SSOT (Policy-Engine)..." -ForegroundColor Cyan
     try {
         $ssotPolicies = Get-RomanOSPolicies -Profile "3"

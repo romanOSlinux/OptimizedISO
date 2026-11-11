@@ -23,7 +23,8 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $false)]
-    [string]$ExportPath = "$env:SystemDrive\romanOS_Footprint_Audit.md"
+    [string]$ExportPath = "$env:SystemDrive\romanOS_Footprint_Audit.md",
+    [switch]$Unattended
 )
 
 # -----------------------------------------------------------------------------

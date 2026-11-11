@@ -3020,6 +3020,97 @@ function Export-RomanOSUnattendCommands {
     }
 }
 
+function Invoke-RomanOSPolicySync {
+    <#
+    .SYNOPSIS
+        Sincroniza y aplica en vivo todas las directivas del Catálogo Maestro SSOT (Get-RomanOSPolicies).
+    .DESCRIPTION
+        Recorre el catálogo de políticas de romanOS según el nivel de perfil especificado (1, 2 o 3),
+        evalúa la topología del procesador para preservar Win32PrioritySeparation si corresponde,
+        omite directivas deprecadas o condicionales (-SkipOneDrive), y aplica transaccionalmente
+        los valores faltantes o divergentes mediante Set-ItemProperty con fallback a reg.exe.
+    #>
+    [CmdletBinding(SupportsShouldProcess = $true)]
+    param(
+        [ValidateSet("1", "2", "3")]
+        [string]$Profile = "3",
+        [switch]$SkipOneDrive,
+        [switch]$VerboseOutput
+    )
+
+    $policies = Get-RomanOSPolicies -Profile $Profile
+    $appliedCount = 0
+    $alreadyCompliantCount = 0
+    $failedCount = 0
+    $remediatedList = [System.Collections.Generic.List[string]]::new()
+
+    foreach ($pol in $policies) {
+        if ($pol.IsDeprecated) { continue }
+        if ($SkipOneDrive -and $pol.Id -like "POL_ONEDRIVE_*") { continue }
+
+        # Excepción topológica: respetar recomendación para Win32PrioritySeparation
+        if ($pol.Id -eq "POL_SCHED_WIN32_PRIORITY" -and (Get-Command Get-RomanOSSchedulerRecommendation -ErrorAction SilentlyContinue)) {
+            $schedRec = Get-RomanOSSchedulerRecommendation
+            if (-not $schedRec.ShouldModifyPrioritySeparation) { continue }
+        }
+
+        $chk = Test-RomanOSPolicy -Policy $pol
+        if ($chk.IsApplied) {
+            $alreadyCompliantCount++
+            if ($VerboseOutput) {
+                Write-Host "  [OK] $($pol.Id): $($pol.ValueName) ya conforme ($($chk.ActualValue))" -ForegroundColor DarkGray
+            }
+            continue
+        }
+
+        if ($PSCmdlet.ShouldProcess("$($pol.RegistryKey)\$($pol.ValueName)", "Aplicar directiva SSOT $($pol.Id) ($($pol.ExpectedValue))")) {
+            try {
+                $val = if ($pol.Type -eq "REG_SZ" -and [string]::IsNullOrEmpty($pol.ExpectedValue)) { "" } else { $pol.ExpectedValue }
+                $psType = if ($pol.Type -eq "REG_DWORD") { "DWord" } else { "String" }
+
+                if (-not (Test-Path $pol.PSPath)) {
+                    New-Item -Path $pol.PSPath -Force -ErrorAction SilentlyContinue | Out-Null
+                }
+
+                $applied = $false
+                try {
+                    Set-ItemProperty -Path $pol.PSPath -Name $pol.ValueName -Value $val -Type $psType -Force -ErrorAction Stop
+                    $applied = $true
+                } catch {
+                    & reg.exe add "$($pol.RegistryKey)" /v "$($pol.ValueName)" /t $($pol.Type) /d "$val" /f 2>&1 | Out-Null
+                    if ($LASTEXITCODE -eq 0) { $applied = $true }
+                }
+
+                if ($applied) {
+                    $appliedCount++
+                    $remediatedList.Add($pol.Id)
+                    if ($VerboseOutput) {
+                        Write-Host "  [APPLIED] $($pol.Id): $($pol.ValueName) -> $val" -ForegroundColor Green
+                    }
+                } else {
+                    $failedCount++
+                    if ($VerboseOutput) {
+                        Write-Host "  [FAIL] $($pol.Id): $($pol.ValueName)" -ForegroundColor Red
+                    }
+                }
+            } catch {
+                $failedCount++
+                if ($VerboseOutput) {
+                    Write-Host "  [ERROR] $($pol.Id): $($_.Exception.Message)" -ForegroundColor Red
+                }
+            }
+        }
+    }
+
+    return [PSCustomObject]@{
+        TotalEvaluated        = $policies.Count
+        AppliedCount          = $appliedCount
+        AlreadyCompliantCount = $alreadyCompliantCount
+        FailedCount           = $failedCount
+        RemediatedPolicies    = @($remediatedList)
+    }
+}
+
 function New-RomanOSUnattendXml {
     <#
     .SYNOPSIS
