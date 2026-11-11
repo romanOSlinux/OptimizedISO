@@ -56,6 +56,9 @@ $repoRootCandidates = @(
 )
 $repoRoot = $repoRootCandidates | Where-Object { (Test-Path (Join-Path $_ ".agents")) -or (Test-Path (Join-Path $_ "scripts\Core")) } | Select-Object -First 1
 if (-not $repoRoot) { $repoRoot = $repoRootCandidates[0] }
+if ([string]::IsNullOrWhiteSpace($LogDir)) {
+    $LogDir = Join-Path $repoRoot "Log"
+}
 
 # UI Engine
 $uiEnginePaths = @(

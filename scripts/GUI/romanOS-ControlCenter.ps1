@@ -1442,6 +1442,7 @@ $script:helperRefreshTimer.Interval = [TimeSpan]::FromSeconds(5)
 $script:helperRefreshTimer.Add_Tick({
     try {
         Update-DesktopHelpersGUIState
+        Update-FeatureUpdateDeferralGUIState
     } catch {
         Write-Verbose "[ControlCenter] Error en timer de actualizacion de helpers: $($_.Exception.Message)"
     }
@@ -1617,8 +1618,8 @@ function Start-ControlCenterTask {
         [string]$TaskTitle
     )
     
-    # Disparo automático de snapshot preventivo ante optimizaciones o modificaciones profundas
-    if ($CommandLine -match 'Optimize|Apply|Set-|Clean-|Toggle-|Install|Purge' -and $CommandLine -notmatch 'Audit|Test-|Status|Inspect|ShowReport|AnalyzeOnly|List|Restore|Manage-SystemSnapshots') {
+    # Disparo automático de snapshot preventivo ante optimizaciones o modificaciones profundas de registro/servicios
+    if ($CommandLine -match 'Optimize|Apply|Set-|Clean-|Toggle-|Install|Purge' -and $CommandLine -notmatch 'Audit|Test-|Status|Inspect|ShowReport|AnalyzeOnly|List|Restore|Manage-SystemSnapshots|Optimize-ProcessMemory|-TrimOnly|-ShadersOnly') {
         Ensure-PreOptimizationSnapshot -Reason ("Pre-" + ($TaskTitle -replace '[^a-zA-Z0-9_\-]', '-'))
     }
     

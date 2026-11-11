@@ -2927,6 +2927,20 @@ function Test-RomanOSPolicy {
                 if ([string]$val -eq [string]$Policy.ExpectedValue) {
                     $result.IsApplied  = $true
                     $result.StatusText = "OK ($val)"
+                } elseif ($Policy.Id -eq "POL_FS_DISABLE_LASTACCESS" -and ([string]$val -eq "2147483649" -or [string]$val -eq "3")) {
+                    $result.IsApplied  = $true
+                    $result.StatusText = "OK ($val - System Managed Disabled)"
+                } elseif ($Policy.Id -eq "POL_WU_DEFER_FEATURE_DAYS" -and ($val -as [int]) -ge 15) {
+                    $result.IsApplied  = $true
+                    $result.StatusText = "OK ($val dias de cuarentena)"
+                } elseif ($Policy.Id -eq "POL_WU_TARGET_RELEASE_VERSION" -and [string]$val -eq "0") {
+                    $deferDays = (Get-ItemProperty -Path $Policy.PSPath -Name "DeferFeatureUpdatesPeriodInDays" -ErrorAction SilentlyContinue).DeferFeatureUpdatesPeriodInDays
+                    if (($deferDays -as [int]) -ge 15) {
+                        $result.IsApplied  = $true
+                        $result.StatusText = "OK (Modo Aplazamiento ${deferDays}d activo)"
+                    } else {
+                        $result.StatusText = "Valor discrepante ($val != $($Policy.ExpectedValue))"
+                    }
                 } else {
                     $result.StatusText = "Valor discrepante ($val != $($Policy.ExpectedValue))"
                 }
@@ -4322,12 +4336,13 @@ function Set-RomanOSDesktopHelperState {
                         try {
                             if (-not (Test-Path $auKey)) { New-Item -Path $auKey -Force | Out-Null }
                             Set-ItemProperty -Path $auKey -Name "NoAutoUpdate" -Value 1 -Type DWord -Force | Out-Null
+                            & schtasks.exe /Change /TN "\Microsoft\Windows\WindowsUpdate\Scheduled Start" /Disable 2>&1 | Out-Null
+                            & schtasks.exe /Change /TN "Microsoft\Windows\WindowsUpdate\sih" /Disable 2>&1 | Out-Null
+                            & schtasks.exe /Change /TN "Microsoft\Windows\WindowsUpdate\sihboot" /Disable 2>&1 | Out-Null
                             & sc.exe stop wuauserv 2>&1 | Out-Null
                             & sc.exe config wuauserv start= disabled 2>&1 | Out-Null
                             & sc.exe stop UsoSvc 2>&1 | Out-Null
                             & sc.exe config UsoSvc start= disabled 2>&1 | Out-Null
-                            & schtasks.exe /Change /TN "Microsoft\Windows\WindowsUpdate\sih" /Disable 2>&1 | Out-Null
-                            & schtasks.exe /Change /TN "Microsoft\Windows\WindowsUpdate\sihboot" /Disable 2>&1 | Out-Null
                         } catch {
                             Write-Warning "[WindowsUpdate] Error al pausar actualizaciones: $($_.Exception.Message)"
                         }
@@ -4336,12 +4351,13 @@ function Set-RomanOSDesktopHelperState {
                             if (Test-Path $auKey) {
                                 Set-ItemProperty -Path $auKey -Name "NoAutoUpdate" -Value 0 -Type DWord -Force | Out-Null
                             }
+                            & schtasks.exe /Change /TN "\Microsoft\Windows\WindowsUpdate\Scheduled Start" /Enable 2>&1 | Out-Null
+                            & schtasks.exe /Change /TN "Microsoft\Windows\WindowsUpdate\sih" /Enable 2>&1 | Out-Null
+                            & schtasks.exe /Change /TN "Microsoft\Windows\WindowsUpdate\sihboot" /Enable 2>&1 | Out-Null
                             & sc.exe config wuauserv start= demand 2>&1 | Out-Null
                             & sc.exe start wuauserv 2>&1 | Out-Null
                             & sc.exe config UsoSvc start= demand 2>&1 | Out-Null
                             & sc.exe start UsoSvc 2>&1 | Out-Null
-                            & schtasks.exe /Change /TN "Microsoft\Windows\WindowsUpdate\sih" /Enable 2>&1 | Out-Null
-                            & schtasks.exe /Change /TN "Microsoft\Windows\WindowsUpdate\sihboot" /Enable 2>&1 | Out-Null
                         } catch {
                             Write-Warning "[WindowsUpdate] Error al reanudar actualizaciones: $($_.Exception.Message)"
                         }
@@ -4604,30 +4620,35 @@ function Set-RomanOSFeatureUpdatePolicy {
                     Set-ItemProperty -Path $wuKey -Name "DeferFeatureUpdates" -Value 1 -Type DWord -Force | Out-Null
                     Set-ItemProperty -Path $wuKey -Name "DeferFeatureUpdatesPeriodInDays" -Value 15 -Type DWord -Force | Out-Null
                     Set-ItemProperty -Path $wuKey -Name "TargetReleaseVersion" -Value 0 -Type DWord -Force | Out-Null
+                    Set-ItemProperty -Path $wuKey -Name "ProductVersion" -Value "Windows 11" -Type String -Force | Out-Null
                     if (-not $Quiet) { Write-Host "[WindowsUpdate] Politica de Versiones Mayores: Aplazado por 15 dias." -ForegroundColor Green }
                 }
                 "Defer30" {
                     Set-ItemProperty -Path $wuKey -Name "DeferFeatureUpdates" -Value 1 -Type DWord -Force | Out-Null
                     Set-ItemProperty -Path $wuKey -Name "DeferFeatureUpdatesPeriodInDays" -Value 30 -Type DWord -Force | Out-Null
                     Set-ItemProperty -Path $wuKey -Name "TargetReleaseVersion" -Value 0 -Type DWord -Force | Out-Null
+                    Set-ItemProperty -Path $wuKey -Name "ProductVersion" -Value "Windows 11" -Type String -Force | Out-Null
                     if (-not $Quiet) { Write-Host "[WindowsUpdate] Politica de Versiones Mayores: Aplazado por 1 mes (30 dias)." -ForegroundColor Green }
                 }
                 "Defer60" {
                     Set-ItemProperty -Path $wuKey -Name "DeferFeatureUpdates" -Value 1 -Type DWord -Force | Out-Null
                     Set-ItemProperty -Path $wuKey -Name "DeferFeatureUpdatesPeriodInDays" -Value 60 -Type DWord -Force | Out-Null
                     Set-ItemProperty -Path $wuKey -Name "TargetReleaseVersion" -Value 0 -Type DWord -Force | Out-Null
+                    Set-ItemProperty -Path $wuKey -Name "ProductVersion" -Value "Windows 11" -Type String -Force | Out-Null
                     if (-not $Quiet) { Write-Host "[WindowsUpdate] Politica de Versiones Mayores: Aplazado por 2 meses (60 dias)." -ForegroundColor Green }
                 }
                 "Defer90" {
                     Set-ItemProperty -Path $wuKey -Name "DeferFeatureUpdates" -Value 1 -Type DWord -Force | Out-Null
                     Set-ItemProperty -Path $wuKey -Name "DeferFeatureUpdatesPeriodInDays" -Value 90 -Type DWord -Force | Out-Null
                     Set-ItemProperty -Path $wuKey -Name "TargetReleaseVersion" -Value 0 -Type DWord -Force | Out-Null
+                    Set-ItemProperty -Path $wuKey -Name "ProductVersion" -Value "Windows 11" -Type String -Force | Out-Null
                     if (-not $Quiet) { Write-Host "[WindowsUpdate] Politica de Versiones Mayores: Aplazado por 3 meses (90 dias)." -ForegroundColor Green }
                 }
                 "Defer180" {
                     Set-ItemProperty -Path $wuKey -Name "DeferFeatureUpdates" -Value 1 -Type DWord -Force | Out-Null
                     Set-ItemProperty -Path $wuKey -Name "DeferFeatureUpdatesPeriodInDays" -Value 180 -Type DWord -Force | Out-Null
                     Set-ItemProperty -Path $wuKey -Name "TargetReleaseVersion" -Value 0 -Type DWord -Force | Out-Null
+                    Set-ItemProperty -Path $wuKey -Name "ProductVersion" -Value "Windows 11" -Type String -Force | Out-Null
                     if (-not $Quiet) { Write-Host "[WindowsUpdate] Politica de Versiones Mayores: Aplazado por 6 meses (180 dias)." -ForegroundColor Green }
                 }
                 "LockCurrentVersion" {

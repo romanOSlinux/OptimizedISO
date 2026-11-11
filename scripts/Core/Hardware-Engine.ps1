@@ -229,6 +229,9 @@ function Get-SystemHardwareProfile {
             if ($cvReg.DisplayVersion) { $osDispVer   = "$($cvReg.DisplayVersion)".Trim() }
             if ($cvReg.CurrentBuild)   { $osBuildNum  = [int]$cvReg.CurrentBuild }
             if ($null -ne $cvReg.UBR)  { $osUbrNum    = [int]$cvReg.UBR }
+            if ($osBuildNum -ge 22000 -and $osCaption -match 'Windows 10') {
+                $osCaption = $osCaption -replace 'Windows 10', 'Windows 11'
+            }
         }
     } catch {
         Write-Warning "[Hardware-Engine] No se pudo leer CurrentVersion del registro: $($_.Exception.Message)"

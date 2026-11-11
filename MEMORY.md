@@ -1,3 +1,50 @@
+## [2026-11-10T21:41:00-03:00] Diagnóstico Empírico del SO en Vivo, Blindaje de Windows Update en Control Center (Paso 1) y Preparación de Optimización UAC (Paso 2)
+
+- **Archivos Modificados:** `scripts/Core/Hardware-Engine.ps1`, `scripts/Core/Policy-Engine.ps1`, `scripts/GUI/romanOS-ControlCenter.ps1`, `scripts/Modules/Watchdog-ServiceDrift.ps1`, `MEMORY.md`.
+- **Archivos Creados (Paso 2 en `scratch/`):** `scratch/Apply-LiveHostOptimization-Step2.ps1`, `scratch/Aplicar-Optimizacion-Paso2-UAC.cmd`.
+- **Hitos Logrados:**
+  - **Auditoría Empírica en Vivo del Host (`Windows 11 Pro for Workstations 26H2` Build `26300.9711`):**
+    - Medición real con las 8 herramientas canónicas del repositorio: `Audit-SystemOptimization.ps1` pasó de `97.1%` (`33/34`) a **`100%` (`34/34` — Nivel EXTREMO / TIER-1)** tras activar `Alto rendimiento` (`8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c`); `Policy-Engine.ps1` (`Test-RomanOSPolicy`) pasó de `85.6%` (`89/104`) a **`86.5%` (`90/104`)** quedando únicamente las 14 directivas `HKLM` que requieren elevación UAC.
+    - Podadas en vivo las 6 instancias residentes de `msedgewebview2.exe` (`341.28 MB` liberados en sesión de usuario).
+  - **Ejecución del Paso 1 (Blindaje de Windows Update y Correcciones en Código):**
+    1. `Policy-Engine.ps1` (`Set-RomanOSDesktopHelperState -Name "WindowsUpdate"`): Ahora deshabilita/habilita también la tarea programada `\Microsoft\Windows\WindowsUpdate\Scheduled Start` que en Windows 11 26H2 despertaba a `UsoSvc` aunque `NoAutoUpdate = 1` estuviese activo.
+    2. `Policy-Engine.ps1` (`Set-RomanOSFeatureUpdatePolicy` y `Test-RomanOSPolicy`): Incluye `ProductVersion = "Windows 11"` en todos los modos de cuarentena (`Defer15`..`Defer180`, `LockCurrentVersion`) y reconoce como conformes todas las ventanas `>= 15` días y `NtfsDisableLastAccessUpdate = 2147483649` (`0x80000001` System Managed Disabled).
+    3. `romanOS-ControlCenter.ps1`: El timer `$script:helperRefreshTimer` ahora refresca también `Update-FeatureUpdateDeferralGUIState`.
+    4. `Hardware-Engine.ps1`: Normalizado `ProductName` (`Windows 10` → `Windows 11`) cuando `BuildNumber >= 22000`.
+    5. `Watchdog-ServiceDrift.ps1`: Inicializado `$LogDir` por defecto (`Join-Path $repoRoot "Log"`) eliminando el error de ruta nula en `-Action Audit`.
+  - **Preparación del Paso 2 (`scratch/Aplicar-Optimizacion-Paso2-UAC.cmd`):**
+    - Script transaccional con auto-elevación UAC listo para aplicar en 1 clic: pausa total de Windows Update (`Scheduled Start` + `UsoSvc` + `wuauserv` + cuarentena `60 días / 26H2`), afinidad MSI-X `High` fuera de Core 0 para la `NVIDIA GeForce RTX 3070`, activación de `RSS` en `Realtek PCIe 2.5GbE`, las 14 directivas `HKLM` restantes (`104/104 = 100%`) y paso de `StiSvc` a `Manual`.
+- **Pendiente:** Ejecutar `scratch\Aplicar-Optimizacion-Paso2-UAC.cmd` con confirmación UAC del usuario para completar el 100% de las mutaciones `HKLM`/Kernel en vivo.
+
+---
+
+## [2026-11-10T21:05:38-03:00] Limpieza Estructural en 6 Bloques, Decomisionamiento de Legacy CLI/JIT y Reparación de Botones 1-2 del Control Center (PLAN-0166)
+
+- **Archivos Modificados:** `.agents/AGENTS.md`, `.agents/rules/user_global.md`, `CONSTRAINTS.md`, `Lanzar-romanOS.ps1`, `Lanzar-romanOS.cmd`, `Lanzar-romanOS-ControlCenter.cmd`, `README.md`, `docs/USAGE.md`, `docs/plans/PLAN-0166-20261110-limpieza-estructural-decomisionamiento-legacy-y-ordenamiento-repo.md`, `docs/plans/README.md`, `scripts/Builder/New-OptimizedWindowsISO-v2.ps1`, `scripts/GUI/romanOS-ControlCenter.ps1`, `scripts/Modules/Monitor-ThermalEnergy.ps1`, `scripts/Modules/Optimize-CpuSilicon.ps1`, `scripts/Modules/Optimize-ProcessMemory.ps1`, `scripts/Modules/Switch-GameDevMode.ps1`, `scripts/Testing/Invoke-EcosystemAudit.ps1`, `scripts/Testing/Test-FunctionalContracts.ps1`, `scripts/Testing/Test-GuiIntegrityAndFunctionality.ps1`, `scripts/Testing/Test-InterruptAffinity.ps1`, `scripts/Testing/Test-LiveSandbox.ps1`, `scripts/Testing/Test-MSMGIntegration.ps1`, `scripts/Testing/Test-OptimizedISO-v2.ps1`, `scripts/Testing/Test-StartupEcosystem.ps1`, `scripts/Testing/Test-WatchdogServiceDrift.ps1`, `MEMORY.md`.
+- **Archivos Decomisionados (`git rm` / `git mv`):**
+  - *Reportes HTML raíz (6 eliminados, 2 movidos a `docs/auditorias/`):* `AUDITORIA_INTEGRAL_PRODUCCION_UNIVERSAL_2026.html`, `AUDITORIA_LATENCIA_KERNEL_2026.html`, `AUDITORIA_RENDIMIENTO_GLOBAL_2026.html`, `AUDITORIA_SEGURIDAD_ANTICHEAT_2026.html`, `AUDITORIA_TECNICA_EXHAUSTIVA_2026.html`, `Reporte-Auditoria-Y-Roadmap-Produccion.html`; reubicados `Auditoria-Ecosistema.html` y `Auditoria-GUIs-romanOS.html` a `docs/auditorias/`.
+  - *Lanzadores Huérfanos y C# JIT (7 eliminados):* `scripts/Activar-Modo-Juego.cmd`, `scripts/Restaurar-Modo-Normal.cmd`, `scripts/Auditar-Optimizacion-PC.cmd`, `scripts/GUI/romanOS-ControlCenter-Launcher.cs`, `scripts/GUI/romanOS-Studio-Launcher.cs`, `scripts/GUI/Lanzar-romanOS-ControlCenter.cmd`, `docs/AUDITORIA_TECNICA_LANZADOR_CONTROLCENTER.md`.
+  - *CLI Legado `romanOS-Toolkit` (3 eliminados):* `Lanzar-romanOS-Toolkit.cmd`, `scripts/Modules/romanOS-Toolkit.cmd`, `scripts/Modules/romanOS-Toolkit.ps1`.
+  - *Documentación Redundante en `docs/` (7 eliminados):* `docs/MANUAL_DE_USO.md`, `docs/GUIA_DE_EJECUCION_Y_COMANDOS.md`, `docs/COMMANDS.md`, `docs/PASOS_PUBLICACION_Y_USO.md`, `docs/AUDITORIA_GUIA.md`, `docs/ANTIGRAVITY_WINDOWS_BOOTSTRAP.md`, `docs/WINDOWS_ENVIRONMENT_SETUP.md`.
+- **Hitos Logrados:**
+  - **Ejecución Integral de los 6 Bloques de Limpieza (`PLAN-0166`):**
+    1. *Bloque 1 (Disco local):* Eliminados `ShowOS Tools - dprojects/`, `Lanzar-romanOS-ControlCenter.exe`, `Lanzar-romanOS-Studio.exe`, `dist/`, 1,429 logs históricos en `Log/` y 133 archivos efímeros en `scratch/`.
+    2. *Bloque 2 (HTML en raíz):* Eliminados 6 reportes HTML huérfanos y reubicados los 2 reportes activos a `docs/auditorias/` sincronizando sus generadores y contratos.
+    3. *Bloque 3 (Lanzadores y C# JIT):* Erradicados los compiladores JIT `.cs` y `.exe` ignorados por Git; simplificados `Lanzar-romanOS-ControlCenter.cmd` y `Lanzar-romanOS.cmd` en modo directo `-STA` sin BOM.
+    4. *Bloque 4 (Decomisionamiento de `romanOS-Toolkit`):* Retirado definitivamente el menú CLI legado (`51.3 KB`), redirigiendo `New-OptimizedWindowsISO-v2.ps1` y las 7 suites de `scripts/Testing/` hacia `romanOS-ControlCenter.ps1` y `Lanzar-romanOS.ps1`.
+    5. *Bloque 5 (Reparación de 3 rutas `404` en `Lanzar-romanOS.ps1` y `README.md`):* Corregido `Purge-PendingWindowsUpdate.ps1` a `Host-Tools` (creando `$hostToolsDir`), `Test-StorageStackBypassIO.ps1` y `Test-NetworkOffloadsAndRSS.ps1` a `Core`, preservando `ASCII / UTF-8 sin BOM` (`0 bytes > 127`) para `irm ... | iex`.
+    6. *Bloque 6 (`docs/`):* Consolidada la guía en `docs/USAGE.md` y eliminados 7 manuales obsoletos.
+  - **Auditoría en Vivo de Control Center (Botones 1 y 2) y Guardia Cognitiva Global (Regla 22):**
+    - Excluido `Optimize-ProcessMemory` del snapshot VSS lento en `romanOS-ControlCenter.ps1:1621`; bloqueada la auto-resurrección RPC mutua entre `HNS` y `nvagent` en `Switch-GameDevMode.ps1` y corregidos los GUIDs oficiales de Core Parking (`0cc5b647-...` y `ea062031-...`).
+    - Registrada la Regla 22 y activado el hook global `PreInvocation` `cognitive-guard.js` y las 5 reglas globales con `trigger: always_on` en `C:\Users\Thiago\.gemini\config\`.
+  - **Certificación Empírica Total:**
+    - `Invoke-RomanOSHarness.ps1`: **14/14 PASS (100%, `ExitCode = 0`)**.
+    - `Test-OptimizedISO-v2.ps1`: **668/668 PASS (100%, `ExitCode = 0`)**.
+    - `Test-FunctionalContracts.ps1`: **116/116 PASS (100%, `ExitCode = 0`)**.
+- **Pendiente:** Continuar con la auditoría funcional en vivo de los siguientes botones del `romanOS Control Center` (Botón 3 en adelante) cuando el usuario lo indique.
+
+---
+
 ## [2026-10-27T03:40:00-03:00] Auditoría Forense Integral 100% Repo-Wide contra Fuentes Oficiales, Corrección de Bugs Críticos y Depuración de Lastres Operativos (PLAN-0162)
 
 - **Archivos Modificados:** `.agents/AGENTS.md`, `.agents/GOVERNANCE-MATRIX.md`, `.agents/scripts/pre-commit-gateway.ps1`, `.agents/skills/git-workflow/scripts/Test-GitWorkspaceHygiene.ps1`, `.agents/skills/powershell-windows/scripts/Set-ScriptUtf8Bom.ps1`, `.agents/skills/powershell-windows/scripts/Test-ScriptAstAndBom.ps1`, `.agents/skills/unattended-deployment/scripts/Test-UnattendXml.ps1`, `.agents/skills/windows-updates-servicing/scripts/Test-UpdatesTree.ps1`, `.agents/skills/windows-adk-hyperv/scripts/Test-AdkEnvironment.ps1`, `.agents/skills/iso-security-hardening/scripts/Test-HardeningSafety.ps1`, `Lanzar-romanOS-Studio.cmd`, `scripts/Core/WimLib-Helper.ps1`, `scripts/Core/Sysinternals-Helper.ps1`, `scripts/Core/Hardware-Engine.ps1`, `scripts/Core/Policy-Engine.ps1`, `scripts/Builder/New-OptimizedWindowsISO-v2.cmd`, `scripts/Builder/Get-WindowsUpdates.ps1`, `scripts/Builder/New-OptimizedWindowsISO-v2.ps1`, `scripts/GUI/romanOS-ControlCenter.ps1`, `scripts/GUI/romanOS-Studio.ps1`, `scripts/Modules/Win11-Debloat-v3-Adaptive.ps1`, `scripts/Modules/Invoke-WindowsMaintenance.ps1`, `scripts/Modules/Optimize-CpuSilicon.ps1`, `scripts/Modules/Deploy-AppProfiles.ps1`, `scripts/Modules/Migrar-Usuario-W11.ps1`, `scripts/Modules/Audit-SystemOptimization.ps1`, `scripts/Modules/PostInstall-Diagnostics.ps1`, `scripts/Drivers/Backup-HardwareDrivers.ps1`, `scripts/Drivers/Clean-DriverStore.ps1`, `scripts/Host-Tools/Test-CodeQuality.ps1`, `scripts/Host-Tools/Purge-PendingWindowsUpdate.ps1`, `scripts/Host-Tools/Get-OfficialWindowsISO.ps1`, `scripts/Testing/Invoke-RomanOSHarness.ps1`, `scripts/Testing/Test-CpuSiliconTopologyMocks.ps1`, `scripts/Testing/Test-OptimizedISO-v2.ps1`, `docs/plans/PLAN-0162-20261027-auditoria-profunda-integral-fuentes-oficiales-y-depuracion-lastres.md`, `docs/plans/README.md`, `MEMORY.md`.
