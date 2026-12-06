@@ -1229,4 +1229,4 @@ function Apply-RomanOSGuiTheme {
 
     Set-RomanOSActiveThemeName -ThemeName $ThemeName
     return $theme
-}
+}
