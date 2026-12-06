@@ -25,6 +25,8 @@ param(
     [int]$ExpectedProfile = 3,
 
     [switch]$FixDrift,
+    [switch]$InstallDriftTask,
+    [switch]$DesktopOutput,
     [string]$ExportPath = '',
     [switch]$Quiet,
     [switch]$PassThru,
@@ -33,7 +35,7 @@ param(
 )
 
 $ErrorActionPreference = 'Continue'
-if ($Unattended) { $Quiet = $true }
+# -Unattended suppresses interactive prompts only; -Quiet controls console output.
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 
 # Resolve Core engines
@@ -182,6 +184,36 @@ if ($MyInvocation.InvocationName -ne '.') {
         ServiceDrift    = $drift
         Footprint       = $footprint
         DurationSeconds = [math]::Round($sw.Elapsed.TotalSeconds, 2)
+    }
+
+    if ($InstallDriftTask -and $isAdmin) {
+        $taskScript = $PSCommandPath
+        if ($taskScript -and $PSCmdlet.ShouldProcess('romanOS-AntiDrift-Watchdog', 'Register scheduled task')) {
+            try {
+                $act = New-ScheduledTaskAction -Execute (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe') -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$taskScript`" -Scope Drift -FixDrift -Unattended"
+                $trg = New-ScheduledTaskTrigger -AtStartup
+                Register-ScheduledTask -TaskName 'romanOS-AntiDrift-Watchdog' -Action $act -Trigger $trg -RunLevel Highest -Force -ErrorAction Stop | Out-Null
+                if (-not $Quiet) { Write-Host "  [OK] Scheduled task 'romanOS-AntiDrift-Watchdog' registered." -ForegroundColor Green }
+            } catch {
+                Write-Warning "[Audit] Could not register anti-drift task: $($_.Exception.Message)"
+            }
+        }
+    }
+
+    if ($DesktopOutput) {
+        try {
+            $pubDesktop = [Environment]::GetFolderPath('CommonDesktopDirectory')
+            if (-not $pubDesktop -or -not (Test-Path -LiteralPath $pubDesktop)) { $pubDesktop = Join-Path $env:PUBLIC 'Desktop' }
+            $htmlFile = Join-Path $pubDesktop 'INFORME_INSTALACION.html'
+            $osCap = if ($hostTel) { $hostTel.Caption } else { 'Windows 11' }
+            $osBld = if ($hostTel) { $hostTel.FullBuild } else { 'Unknown' }
+            $html = "<html><head><meta charset='utf-8'><title>romanOS Audit Report</title><style>body{font-family:Segoe UI,sans-serif;background:#0d1117;color:#f0f6fc;padding:24px;}h1{color:#00e5ff;}table{border-collapse:collapse;width:100%;max-width:760px;}td,th{border:1px solid #30363d;padding:8px 12px;text-align:left;}</style></head><body><h1>romanOS v4.0 Post-Install Audit</h1><table><tr><th>Host OS</th><td>$osCap ($osBld)</td></tr><tr><th>SSOT Policies</th><td>$osPassed / $($osPolicies.Count) ($policyPct%)</td></tr><tr><th>Browsers GPO</th><td>$brPassed / $($brPolicies.Count)</td></tr><tr><th>Invariants</th><td>Passed=$($invariants.Passed) (Violations=$($invariants.ViolationsCount))</td></tr><tr><th>Footprint</th><td>$($footprint.ProcessCount) processes | RAM $($footprint.UsedRAMGB)/$($footprint.TotalRAMGB) GB | Disk $sysLetter $freeDiskGB GB free</td></tr></table></body></html>"
+            $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+            [System.IO.File]::WriteAllText($htmlFile, $html, $utf8NoBom)
+            if (-not $Quiet) { Write-Host "  [OK] HTML audit report saved to: $htmlFile" -ForegroundColor Green }
+        } catch {
+            Write-Warning "[Invoke-RomanOSAudit] Failed writing Desktop HTML report: $($_.Exception.Message)"
+        }
     }
 
     if ($ExportPath) {

@@ -109,5 +109,247 @@ Assert-GuiContract "Start-romanOS-ControlCenter.cmd & Start-romanOS-Studio.cmd (
     }
 }
 
+# ==============================================================================
+# PERMANENT AST PARAMETER-BINDING & VALIDATESET AUDITOR (Anti-Drift Guard)
+# ==============================================================================
+function Get-RomanOSScriptParamCatalog {
+    param([string]$RootPath)
+    $catalog = @{}
+    $commonParams = @('Verbose','Debug','ErrorAction','WarningAction','InformationAction','ErrorVariable','WarningVariable','InformationVariable','OutVariable','OutBuffer','PipelineVariable')
+    $dirs = @(
+        (Join-Path $RootPath 'scripts\Modules'),
+        (Join-Path $RootPath 'scripts\Builder'),
+        (Join-Path $RootPath 'scripts\Testing'),
+        (Join-Path $RootPath 'scripts\Testing\HyperV')
+    )
+    foreach ($d in $dirs) {
+        if (-not (Test-Path -LiteralPath $d)) { continue }
+        foreach ($f in (Get-ChildItem -LiteralPath $d -Filter '*.ps1' -File)) {
+            $tok = $null; $err = $null
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$tok, [ref]$err)
+            $paramNames = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
+            $validateSets = @{}
+            foreach ($cp in $commonParams) { [void]$paramNames.Add($cp) }
+            if ($ast.ParamBlock) {
+                foreach ($attr in $ast.ParamBlock.Attributes) {
+                    if ($attr.TypeName.Name -eq 'CmdletBinding') {
+                        foreach ($na in $attr.NamedArguments) {
+                            if ($na.ArgumentName -eq 'SupportsShouldProcess') {
+                                [void]$paramNames.Add('WhatIf')
+                                [void]$paramNames.Add('Confirm')
+                            }
+                        }
+                    }
+                }
+                foreach ($p in $ast.ParamBlock.Parameters) {
+                    $pName = $p.Name.VariablePath.UserPath
+                    [void]$paramNames.Add($pName)
+                    $vset = @()
+                    $aliases = @()
+                    foreach ($pa in $p.Attributes) {
+                        if ($pa.TypeName.Name -eq 'Alias') {
+                            foreach ($arg in $pa.PositionalArguments) {
+                                $al = $arg.Extent.Text.Trim("'`"")
+                                [void]$paramNames.Add($al)
+                                $aliases += $al
+                            }
+                        } elseif ($pa.TypeName.Name -eq 'ValidateSet') {
+                            foreach ($arg in $pa.PositionalArguments) {
+                                $vset += $arg.Extent.Text.Trim("'`"")
+                            }
+                        }
+                    }
+                    if ($vset.Count -gt 0) {
+                        $validateSets[$pName.ToLowerInvariant()] = $vset
+                        foreach ($al in $aliases) { $validateSets[$al.ToLowerInvariant()] = $vset }
+                    }
+                }
+            }
+            $catalog[$f.Name] = [PSCustomObject]@{
+                FullName     = $f.FullName
+                Params       = $paramNames
+                ValidateSets = $validateSets
+            }
+        }
+    }
+    return $catalog
+}
+
+function Test-RomanOSCliArgString {
+    param(
+        [string]$ScriptName,
+        [string]$ArgString,
+        [hashtable]$Catalog,
+        [string]$ContextLabel
+    )
+    $issues = New-Object 'System.Collections.Generic.List[string]'
+    if (-not $Catalog.ContainsKey($ScriptName)) {
+        $issues.Add("$ContextLabel -> target script '$ScriptName' does not exist in canonical catalog")
+        return $issues
+    }
+    if ([string]::IsNullOrWhiteSpace($ArgString)) { return $issues }
+    $meta = $Catalog[$ScriptName]
+    $matches = [regex]::Matches($ArgString, '(?:^|\s)-([A-Za-z][A-Za-z0-9_]*)(?::[^\s]+)?(?:\s+([^\s-]+))?')
+    foreach ($m in $matches) {
+        $pName = $m.Groups[1].Value
+        if (-not $meta.Params.Contains($pName)) {
+            $issues.Add("$ContextLabel -> $ScriptName does NOT define parameter -$pName (args: $ArgString)")
+            continue
+        }
+        $valToken = $m.Groups[2].Value
+        $key = $pName.ToLowerInvariant()
+        if ($meta.ValidateSets.ContainsKey($key) -and -not [string]::IsNullOrWhiteSpace($valToken)) {
+            $cleanVal = $valToken.Trim("'`",;")
+            if ($cleanVal -notmatch '[\$`\{\}\(\)\[\]]') {
+                $allowed = $meta.ValidateSets[$key]
+                $matched = $false
+                foreach ($av in $allowed) {
+                    if ($av -ieq $cleanVal) { $matched = $true; break }
+                }
+                if (-not $matched) {
+                    $issues.Add("$ContextLabel -> $ScriptName -$pName '$cleanVal' is NOT in ValidateSet($($allowed -join ', '))")
+                }
+            }
+        }
+    }
+    return $issues
+}
+
+$script:ParamCatalog = Get-RomanOSScriptParamCatalog -RootPath $repoRoot
+
+Assert-GuiContract "ControlCenter.ps1 : 100% of button handlers bind valid AST parameters & ValidateSet values" {
+    $tok = $null; $err = $null
+    $ast = [System.Management.Automation.Language.Parser]::ParseFile($ccPath, [ref]$tok, [ref]$err)
+    $allIssues = New-Object 'System.Collections.Generic.List[string]'
+    $checkedInvocations = 0
+
+    $cmds = $ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] }, $true)
+    foreach ($cmd in $cmds) {
+        $cmdName = $cmd.GetCommandName()
+        $lineNum = $cmd.Extent.StartLineNumber
+
+        if ($cmdName -eq 'Invoke-ControlCenterTool') {
+            $scriptName = $null
+            $argExpr = $null
+            $elems = $cmd.CommandElements
+            for ($i = 1; $i -lt $elems.Count; $i++) {
+                if ($elems[$i] -is [System.Management.Automation.Language.CommandParameterAst]) {
+                    $pn = $elems[$i].ParameterName
+                    if ($pn -eq 'ScriptName' -and ($i + 1) -lt $elems.Count) {
+                        $scriptName = $elems[$i + 1].Extent.Text.Trim("'`"")
+                    } elseif ($pn -eq 'Arguments' -and ($i + 1) -lt $elems.Count) {
+                        $argExpr = $elems[$i + 1]
+                    }
+                }
+            }
+            if ($scriptName -and $scriptName -notmatch '^\$') {
+                $checkedInvocations++
+                $argText = ''
+                if ($argExpr -is [System.Management.Automation.Language.StringConstantExpressionAst]) {
+                    $argText = $argExpr.Value
+                } elseif ($argExpr -is [System.Management.Automation.Language.ExpandableStringExpressionAst]) {
+                    $argText = $argExpr.Value
+                } elseif ($argExpr -is [System.Management.Automation.Language.VariableExpressionAst]) {
+                    # Collect all string fragments assigned/appended to this variable inside enclosing ScriptBlock
+                    $varName = $argExpr.VariablePath.UserPath
+                    $parentSb = $cmd.Parent
+                    while ($parentSb -and $parentSb -isnot [System.Management.Automation.Language.ScriptBlockAst]) {
+                        $parentSb = $parentSb.Parent
+                    }
+                    if ($parentSb) {
+                        $sbTxt = $parentSb.Extent.Text
+                        $frags = [regex]::Matches($sbTxt, '(?m)\$' + [regex]::Escape($varName) + '\s*\+?=\s*["'']([^"'']+)["'']')
+                        $parts = @()
+                        foreach ($fr in $frags) { $parts += $fr.Groups[1].Value }
+                        $argText = ($parts -join ' ')
+                    }
+                }
+                foreach ($iss in (Test-RomanOSCliArgString -ScriptName $scriptName -ArgString $argText -Catalog $script:ParamCatalog -ContextLabel "ControlCenter.ps1:L$lineNum")) {
+                    $allIssues.Add($iss)
+                }
+            }
+        } elseif ($cmdName -in @('Start-ControlCenterTask', 'Start-Process')) {
+            $extent = $cmd.Extent.Text
+            if ($extent -match '-File\s+`?"?\$tool`?"?\s*(.*)') {
+                $tail = $Matches[1] -replace '["`'']\s*$', ''
+                $parentSb = $cmd.Parent
+                while ($parentSb -and $parentSb -isnot [System.Management.Automation.Language.ScriptBlockAst]) {
+                    $parentSb = $parentSb.Parent
+                }
+                if ($parentSb -and $parentSb.Extent.Text -match 'Resolve-ToolScript\s+["'']([^"'']+\.ps1)["'']') {
+                    $resolvedScript = $Matches[1]
+                    $checkedInvocations++
+                    # Strip PowerShell host flags before -File and keep arguments after $tool
+                    $cleanTail = ($tail -replace '\s*-TaskTitle\s+.*$', '') -replace '\s*-UseSTA.*$', ''
+                    $cleanTail = $cleanTail.TrimEnd('"', "'", '`', ' ')
+                    foreach ($iss in (Test-RomanOSCliArgString -ScriptName $resolvedScript -ArgString $cleanTail -Catalog $script:ParamCatalog -ContextLabel "ControlCenter.ps1:L$lineNum")) {
+                        $allIssues.Add($iss)
+                    }
+                }
+            }
+        }
+    }
+
+    if ($allIssues.Count -gt 0) {
+        throw ("Parameter binding mismatches ($($allIssues.Count)): " + ($allIssues -join ' | '))
+    }
+    return ($checkedInvocations -ge 45)
+}
+
+Assert-GuiContract "Studio.ps1 : 100% of subprocess handlers bind valid AST parameters & ValidateSet values" {
+    $tok = $null; $err = $null
+    $ast = [System.Management.Automation.Language.Parser]::ParseFile($stPath, [ref]$tok, [ref]$err)
+    $allIssues = New-Object 'System.Collections.Generic.List[string]'
+    $checkedInvocations = 0
+
+    $sbs = $ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.ScriptBlockAst] -and $null -ne $n.Parent }, $true)
+    foreach ($sb in $sbs) {
+        $txt = $sb.Extent.Text
+        if ($txt -match '\$(?:builderPath|scriptEngine|optEngine)\s*=\s*Join-Path\s+\$PSScriptRoot\s+["'']\.\.\\([^"'']+\.ps1)["'']') {
+            $relScript = $Matches[1]
+            $fullScript = Join-Path (Join-Path $repoRoot 'scripts') $relScript
+            $scriptLeaf = Split-Path -Leaf $fullScript
+            $lineNum = $sb.Extent.StartLineNumber
+            if (-not (Test-Path -LiteralPath $fullScript)) {
+                $allIssues.Add("Studio.ps1:L$lineNum -> missing target script '$relScript'")
+                continue
+            }
+            $invMatches = [regex]::Matches($txt, '&\s+''\$escaped(?:Builder|Engine)''([^*}"]+)')
+            foreach ($im in $invMatches) {
+                $checkedInvocations++
+                $argPart = $im.Groups[1].Value.Trim()
+                foreach ($iss in (Test-RomanOSCliArgString -ScriptName $scriptLeaf -ArgString $argPart -Catalog $script:ParamCatalog -ContextLabel "Studio.ps1:L$lineNum")) {
+                    $allIssues.Add($iss)
+                }
+            }
+            $directMatches = [regex]::Matches($txt, '&\s+\$optEngine([^\r\n]+)')
+            foreach ($dm in $directMatches) {
+                $checkedInvocations++
+                $argPart = $dm.Groups[1].Value.Trim()
+                foreach ($iss in (Test-RomanOSCliArgString -ScriptName $scriptLeaf -ArgString $argPart -Catalog $script:ParamCatalog -ContextLabel "Studio.ps1:L$lineNum")) {
+                    $allIssues.Add($iss)
+                }
+            }
+        }
+    }
+
+    if ($allIssues.Count -gt 0) {
+        throw ("Studio parameter binding mismatches ($($allIssues.Count)): " + ($allIssues -join ' | '))
+    }
+    return ($checkedInvocations -ge 8)
+}
+
+Assert-GuiContract "Live Smoke: Invoke-RomanOSNetwork.ps1 -Action TestDNS (-Unattended streams console output) & Test-RomanOSDnsLatency" {
+    $netMod = Join-Path $repoRoot 'scripts\Modules\Invoke-RomanOSNetwork.ps1'
+    $cliOut = (& "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File $netMod -Action TestDNS -Unattended 2>&1) -join "`n"
+    if ($LASTEXITCODE -ne 0 -or $cliOut -notmatch 'DNS LATENCY BENCHMARK' -or $cliOut -notmatch 'ms') { return $false }
+    $rows = @(& $netMod -Action TestDNS -Unattended -Quiet -PassThru)
+    if ($rows.Count -lt 1) { return $false }
+    . $netMod -Action Audit -Unattended -Quiet | Out-Null
+    $fnOk = ($null -ne (Get-Command 'Test-RomanOSDnsLatency' -ErrorAction SilentlyContinue)) -and
+            ($null -ne (Get-Command 'Set-RomanOSDnsServer' -ErrorAction SilentlyContinue))
+    return $fnOk
+}
+
 Write-Host "`nResult: $($script:Passed) PASS | $($script:Failed) FAIL" -ForegroundColor $(if ($script:Failed -eq 0) { 'Green' } else { 'Red' })
 exit $(if ($script:Failed -eq 0) { 0 } else { 1 })

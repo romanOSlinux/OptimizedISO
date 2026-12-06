@@ -64,6 +64,9 @@ param(
     [switch]$CheckOnly,
 
     [Parameter()]
+    [switch]$CleanResiduals,
+
+    [Parameter()]
     [switch]$Unattended
 )
 
@@ -241,6 +244,46 @@ function Install-WimOptimizationDependencies {
 }
 
 # -----------------------------------------------------------------------------
+# INTEGRATED BUILD RESIDUAL CLEANUP (Absorbed from Limpiar-ResiduosWinISO.ps1)
+# -----------------------------------------------------------------------------
+function Clear-RomanOSBuildResiduals {
+    [CmdletBinding(SupportsShouldProcess = $true)]
+    param(
+        [string]$BaseWorkDir = "$env:SystemDrive\Win11_ISO_Work",
+        [switch]$Quiet
+    )
+    $cleaned = 0
+    if ($PSCmdlet.ShouldProcess('DISM Mount Table', 'dism /Cleanup-Wim')) {
+        & dism.exe /Cleanup-Wim 2>&1 | Out-Null
+    }
+    foreach ($candidate in @($BaseWorkDir, (Join-Path $env:TEMP 'romanOS_WimWork'), (Join-Path $env:TEMP 'romanOS_IsoBuild'))) {
+        if ($candidate -and (Test-Path -LiteralPath $candidate)) {
+            if ($PSCmdlet.ShouldProcess($candidate, 'Remove stale ISO/WIM staging directory')) {
+                try {
+                    Remove-Item -LiteralPath $candidate -Recurse -Force -ErrorAction Stop
+                    $cleaned++
+                } catch {
+                    Write-Warning "[Optimize-RomanOSWim] Could not clean staging dir '$candidate': $($_.Exception.Message)"
+                }
+            }
+        }
+    }
+    if (-not $Quiet) {
+        Write-Host "[OK] Residual build cleanup completed. Cleaned directories: $cleaned" -ForegroundColor Green
+    }
+    return [PSCustomObject]@{ CleanedDirectories = $cleaned }
+}
+
+# -----------------------------------------------------------------------------
+# EJECUCIÓN DEL MODO CLEAN-RESIDUALS
+# -----------------------------------------------------------------------------
+if ($CleanResiduals) {
+    $cleanTarget = if (-not [string]::IsNullOrWhiteSpace($WorkDir)) { $WorkDir } else { "$env:SystemDrive\Win11_ISO_Work" }
+    $cleanResult = Clear-RomanOSBuildResiduals -BaseWorkDir $cleanTarget
+    return $cleanResult
+}
+
+# -----------------------------------------------------------------------------
 # EJECUCIÓN DEL MODO CHECK-ONLY
 # -----------------------------------------------------------------------------
 if ($CheckOnly) {
@@ -263,6 +306,9 @@ if ($InstallMissingDependencies) {
     $diag = Test-WimOptimizationPrerequisites -RequestedOutputFormat $OutputFormat
     if (-not $diag.OscdimgAvailable -and ($OutputFormat -in @("ISO", "ISO-ESD"))) {
         Install-WimOptimizationDependencies -InstallOscdimg | Out-Null
+    }
+    if ([string]::IsNullOrWhiteSpace($ImagePath)) {
+        return $diag
     }
 }
 
@@ -571,32 +617,4 @@ try {
 
     # Eliminar temporales
     Remove-Item -LiteralPath $WorkDir -Recurse -Force -ErrorAction SilentlyContinue
-}
-
-# -----------------------------------------------------------------------------
-# INTEGRATED BUILD RESIDUAL CLEANUP (Absorbed from Limpiar-ResiduosWinISO.ps1)
-# -----------------------------------------------------------------------------
-function Clear-RomanOSBuildResiduals {
-    [CmdletBinding(SupportsShouldProcess = $true)]
-    param(
-        [string]$BaseWorkDir = "$env:SystemDrive\Win11_ISO_Work",
-        [switch]$Quiet
-    )
-    $cleaned = 0
-    if ($PSCmdlet.ShouldProcess('DISM Mount Table', 'dism /Cleanup-Wim')) {
-        & dism.exe /Cleanup-Wim 2>&1 | Out-Null
-    }
-    foreach ($candidate in @($BaseWorkDir, (Join-Path $env:TEMP 'romanOS_WimWork'), (Join-Path $env:TEMP 'romanOS_IsoBuild'))) {
-        if ($candidate -and (Test-Path -LiteralPath $candidate)) {
-            if ($PSCmdlet.ShouldProcess($candidate, 'Remove stale ISO/WIM staging directory')) {
-                try {
-                    Remove-Item -LiteralPath $candidate -Recurse -Force -ErrorAction Stop
-                    $cleaned++
-                } catch {
-                    Write-Warning "[Optimize-RomanOSWim] Could not clean staging dir '$candidate': $($_.Exception.Message)"
-                }
-            }
-        }
-    }
-    return [PSCustomObject]@{ CleanedDirectories = $cleaned }
 }

@@ -1,3 +1,22 @@
+## [2026-12-06T18:54:00-03:00] Auditoría Holística AST de Bindings CLI, Reparación Integral GUI/Builder/Modules y Validador Permanente (`Test-GuiContracts.ps1`)
+
+- **Causa Raíz Reportada en Vivo:** Tras el push de `PLAN-0168`, el botón **Benchmark DNS en Tiempo Real** falló con `NamedParameterNotFound` (`-TestDNS` en `Invoke-RomanOSNetwork.ps1`). La auditoría holística (Regla 13) reveló 4 clases sistémicas omitidas durante la Fase 6:
+  1. **29+ desajustes de parámetros CLI en `scripts/App/ControlCenter.ps1` y `scripts/App/Studio.ps1`:** switches legacy v3 (`-TestDNS`, `-SetDNS`, `-NagleOnly`, `-Action Diagnostics`, `-Action CreateVSS`, etc.), handlers sin `-Action` explícito (`btnCleanDriverStore`, `btnMigrateUser`, `btnCleanHost`) y desalineación de ruta/prefijo de instantáneas (`%ProgramData%\romanOS\Snapshots`, `SNAP-*`).
+  2. **Silenciamiento involuntario en los 11 `scripts/Modules/*.ps1`:** todos incluían `if ($Unattended) { $Quiet = $true }`, lo que dejaba en blanco la consola en vivo de Control Center al pasar `-Unattended`. Corregido en los 11 módulos: `-Unattended` solo suprime prompts interactivos, mientras `-Quiet` controla stdout.
+  3. **Referencias v3 residuales en `scripts/Builder/New-RomanOSImage.ps1` (~740 líneas purgadas) y lanzadores `.cmd`:** eliminadas copias legacy v3 en `$OEM$` y WIM, actualizados `SetupComplete.cmd`, `Auditar-Instalacion.cmd` e `Initialize-SuiteTasks.ps1` a rutas y flags canónicos v4.0 (`Modules\Invoke-RomanOSOptimize.ps1`, `Invoke-RomanOSAudit.ps1`, `Invoke-RomanOSGameMode.ps1`, `Start-romanOS-ControlCenter.cmd`), y añadidos fallbacks `App\` / `%WINDIR%\Setup\Scripts\App\` en `Start-romanOS-ControlCenter.cmd` y `Start-romanOS-Studio.cmd`.
+  4. **Paridad de parámetros en módulos/builder:** añadidos `Test-RomanOSDnsLatency` / `Set-RomanOSDnsServer` en `Invoke-RomanOSNetwork.ps1`, `-DisableWakeTimers` en `Invoke-RomanOSTelemetry.ps1`, switches granulares (`-IncludeRecycleBin`, `-IncludeNgen`, etc.) en `Invoke-RomanOSMaintenance.ps1`, `-InstallDriftTask`/`-DesktopOutput` en `Invoke-RomanOSAudit.ps1`, `-Action InstallRuntimes`/`SandboxStatus` + perfiles Control Center en `Invoke-RomanOSWorkspace.ps1`, `-CleanResiduals` + salida limpia de `-InstallMissingDependencies` en `Optimize-RomanOSWim.ps1`, y `[Alias('Path')]$UnattendXmlPath` en `Test-ImageBuilder.ps1`.
+- **Guardia Permanente (Regla 17.3 "Beyoncé"):**
+  - Incrustado **Validador AST de Bindings CLI y `ValidateSet`** en `scripts/Testing/Test-GuiContracts.ps1` que audita el 100% de los handlers de `ControlCenter.ps1` y `Studio.ps1` contra el `ParamBlock` AST real de cada script destino + smoke test en vivo de `Invoke-RomanOSNetwork.ps1 -Action TestDNS -Unattended` verificando salida real en consola.
+  - Añadido guard anti-regresión de rutas v3 eliminadas y comandos v4.0 de `SetupComplete.cmd` en `scripts/Testing/Test-ImageBuilder.ps1`.
+- **Certificación Empírica en Frío Windows PowerShell 5.1 (`5.1.26100.9818`):**
+  - `Test-PreFlightEnvironment.ps1`: **100% PASS (0 incidencias)**.
+  - `Test-GuiContracts.ps1`: **12/12 PASS** | `Test-ImageBuilder.ps1`: **15/15 PASS**.
+  - `Invoke-RomanOSHarness.ps1`: **14/14 PASS (100%, `ExitCode = 0`)** con grep forense físico sobre `scratch\harness_cli_audit.log` (0 fallos).
+  - Smoke tests en vivo verificados (`ExitCode = 0` + stdout real): `TestDNS` (`Google 5 ms [FASTEST]`), `WakeTimers`, `SandboxStatus`, `Footprint`, `Optimize-RomanOSWim -CleanResiduals -WhatIf`.
+- **Pendiente:** (1) Migrar `.github/workflows/lint.yml` a `windows-latest` con UAC; (2) Certificación física L4 de `PLAN-0165` con ISO oficial de Windows 11.
+
+---
+
 ## [2026-12-06T18:16:00-03:00] Re-Arquitectura Integral `romanOS` v4.0 COMPLETADA (`PLAN-0168` — `153 → 40` Ejecutables, `-74%`, Código 100% Inglés ASCII + GUIs Bilingües `EN / ES`)
 
 - **Rama y Fusión:** Ejecutada en 8 fases verificadas (`Fase 0`–`Fase 7`) sobre `refactor/romanos-v4-architecture` y fusionada limpiamente en `main` con `100% PASS` en frío Windows PowerShell 5.1.

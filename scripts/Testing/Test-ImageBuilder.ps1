@@ -11,7 +11,10 @@
 #>
 
 [CmdletBinding()]
-param()
+param(
+    [Alias('Path')]
+    [string]$UnattendXmlPath = ''
+)
 
 $ErrorActionPreference = 'Stop'
 $repoRoot   = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
@@ -41,6 +44,19 @@ function Assert-BuildContract {
 Write-Host "`n==========================================================================" -ForegroundColor Cyan
 Write-Host "  romanOS v4.0 - IMAGE BUILDER, UNATTEND XML & PRESETS SUITE" -ForegroundColor White
 Write-Host "==========================================================================" -ForegroundColor Cyan
+
+# Optional direct validation of an exported autounattend.xml file (invoked from Control Center)
+if ($UnattendXmlPath) {
+    Assert-BuildContract "External Unattend XML '$UnattendXmlPath' exists & passes XML schema structure" {
+        if (-not (Test-Path -LiteralPath $UnattendXmlPath)) { return $false }
+        $rawXml = [System.IO.File]::ReadAllText($UnattendXmlPath, [System.Text.Encoding]::UTF8)
+        [xml]$doc = $rawXml
+        $passes = @($doc.unattend.settings | ForEach-Object { $_.pass })
+        return ($passes -contains 'windowsPE' -and $passes -contains 'specialize' -and $passes -contains 'oobeSystem' -and ($rawXml -notmatch 'WillContinueOnFailure'))
+    }
+    Write-Host "`nResult: $($script:Passed) PASS | $($script:Failed) FAIL" -ForegroundColor $(if ($script:Failed -eq 0) { 'Green' } else { 'Red' })
+    exit $(if ($script:Failed -eq 0) { 0 } else { 1 })
+}
 
 $expectedBuilders = @(
     'New-RomanOSImage.ps1',
@@ -89,6 +105,16 @@ Assert-BuildContract "New-RomanOSImage.ps1 enforces SetupComplete.cmd mutex (.se
     $hasMutex = ($imgContent -match '\.setup_completed')
     $hasZero  = ($imgContent -match '/v\s+SystemResponsiveness\s+/t\s+REG_DWORD\s+/d\s+0\b')
     return ($hasMutex -and -not $hasZero)
+}
+
+Assert-BuildContract "New-RomanOSImage.ps1 has 0 deleted v3 script paths & valid v4.0 SetupComplete.cmd invocations" {
+    $legacyPattern = 'Win11-Debloat-v3-Adaptive|PostInstall-Diagnostics|Add-OptimizedContextMenus|Optimize-WebBrowsers|Audit-SystemOptimization|Invoke-WindowsMaintenance|Win11-Network-Diagnostics|Invoke-WindowsSecurityHardening|GUI\\romanOS-ControlCenter|Lanzar-romanOS-ControlCenter|Desplegar-Setup-Host|Optimize-InterruptAffinity|Optimize-StartupEcosystem|Get-EssentialRuntimes|Get-WindowsUpdates|UI-Engine|Policy-Engine'
+    $hasLegacy = ($imgContent -match $legacyPattern)
+    $hasV4Ctx  = ($imgContent -match 'Modules\\Invoke-RomanOSOptimize\.ps1"\s+-Action\s+ContextMenu\s+-ClassicMenu\s+-Unattended')
+    $hasV4Aud  = ($imgContent -match 'Modules\\Invoke-RomanOSAudit\.ps1"\s+-Scope\s+PostInstall\s+-DesktopOutput')
+    $hasV4Irq  = ($imgContent -match 'Modules\\Invoke-RomanOSGameMode\.ps1"\s+-Mode\s+IrqOptimize\s+-Unattended')
+    $hasV4Sta  = ($imgContent -match 'Modules\\Invoke-RomanOSOptimize\.ps1"\s+-Action\s+StartupOptimize\s+-Unattended')
+    return (-not $hasLegacy -and $hasV4Ctx -and $hasV4Aud -and $hasV4Irq -and $hasV4Sta)
 }
 
 Assert-BuildContract "Optimize-RomanOSWim.ps1 exports Clear-RomanOSBuildResiduals helper" {

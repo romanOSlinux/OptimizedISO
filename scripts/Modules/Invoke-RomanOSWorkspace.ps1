@@ -14,15 +14,18 @@
 
 [CmdletBinding(SupportsShouldProcess = $true)]
 param(
-    [ValidateSet('Catalog', 'InstallApps', 'Sandbox', 'MigrateUser', 'SetupHost')]
+    [ValidateSet('Catalog', 'InstallApps', 'InstallRuntimes', 'Sandbox', 'SandboxStatus', 'MigrateUser', 'SetupHost')]
     [string]$Action = 'Catalog',
 
-    [ValidateSet('Gaming', 'Workstation', 'Creator', 'Minimal')]
+    [ValidateSet('Gaming', 'Workstation', 'Creator', 'Minimal', 'EsportsGamer', 'DevWorkstation', 'ContentCreator', 'SafeBase')]
     [string]$Profile = 'Gaming',
 
+    [string[]]$Categories = @(),
     [string[]]$CustomPackages = @(),
+    [switch]$AutoDetectHardware,
+    [bool]$IncludeRuntimes = $true,
 
-    [ValidateSet('Default', 'Hardened', 'Clean')]
+    [ValidateSet('Default', 'Hardened', 'Clean', 'SafeAnalysis', 'GameModding', 'DisposableBrowser')]
     [string]$SandboxPreset = 'Default',
 
     [string]$SharedFolder = '',
@@ -40,7 +43,7 @@ param(
 )
 
 $ErrorActionPreference = 'Continue'
-if ($Unattended) { $Quiet = $true }
+# -Unattended suppresses interactive prompts only; -Quiet controls console output.
 $isSimulated = ($PSBoundParameters.ContainsKey('WhatIf') -or $WhatIfPreference)
 
 $script:AppCatalog = @(
@@ -70,9 +73,9 @@ function New-RomanOSSandboxConfig {
     if (-not $OutFile) {
         $OutFile = Join-Path $env:TEMP "romanOS_Sandbox_$Preset.wsb"
     }
-    $vGpu = if ($Preset -eq 'Hardened') { 'Disable' } else { 'Enable' }
-    $net  = if ($Preset -eq 'Hardened') { 'Disable' } else { 'Enable' }
-    $clip = if ($Preset -eq 'Hardened') { 'Disable' } else { 'Enable' }
+    $vGpu = if ($Preset -in @('Hardened', 'SafeAnalysis')) { 'Disable' } else { 'Enable' }
+    $net  = if ($Preset -in @('Hardened', 'SafeAnalysis')) { 'Disable' } else { 'Enable' }
+    $clip = if ($Preset -in @('Hardened', 'SafeAnalysis')) { 'Disable' } else { 'Enable' }
 
     $mapXml = ''
     if ($HostFolder -and (Test-Path -LiteralPath $HostFolder)) {
@@ -104,20 +107,50 @@ $mapXml</Configuration>
 }
 
 if ($MyInvocation.InvocationName -ne '.') {
+    $normProfile = switch ($Profile) {
+        'EsportsGamer'   { 'Gaming' }
+        'DevWorkstation' { 'Workstation' }
+        'ContentCreator' { 'Creator' }
+        'SafeBase'       { 'Minimal' }
+        default          { $Profile }
+    }
+
     switch ($Action) {
         'Catalog' {
-            $filtered = @($script:AppCatalog | Where-Object { $_.Profiles -contains $Profile })
+            $filtered = @($script:AppCatalog | Where-Object { $_.Profiles -contains $normProfile })
             if (-not $Quiet) {
-                Write-Host "=== romanOS WORKSPACE APP CATALOG (Profile: $Profile - $($filtered.Count) apps) ===" -ForegroundColor Cyan
+                Write-Host "=== romanOS WORKSPACE APP CATALOG (Profile: $normProfile - $($filtered.Count) apps) ===" -ForegroundColor Cyan
                 foreach ($a in $filtered) { Write-Host ("  - {0,-32} ({1})" -f $a.Name, $a.Id) -ForegroundColor White }
             }
             if ($PassThru) { return $filtered }
             return
         }
 
+        'InstallRuntimes' {
+            $rtTargets = @('Microsoft.VCRedist.2015+.x64', 'Microsoft.DirectX')
+            $installed = 0; $failed = 0
+            foreach ($pkgId in $rtTargets) {
+                if ($PSCmdlet.ShouldProcess($pkgId, 'Install essential runtime via WinGet')) {
+                    $null = & winget.exe install --id $pkgId --exact --silent --accept-package-agreements --accept-source-agreements 2>&1
+                    if ($LASTEXITCODE -eq 0) { $installed++ } else { $failed++ }
+                }
+            }
+            if (-not $Quiet) { Write-Host "  [OK] Essential runtimes processed: Installed=$installed | Skipped/Failed=$failed" -ForegroundColor Green }
+            if ($PassThru) { return [PSCustomObject]@{ Action = 'InstallRuntimes'; Installed = $installed; Failed = $failed } }
+            return
+        }
+
+        'SandboxStatus' {
+            $sandboxExe = Join-Path $env:SystemRoot 'System32\WindowsSandbox.exe'
+            $installed = (Test-Path -LiteralPath $sandboxExe)
+            if (-not $Quiet) { Write-Host "  Windows Sandbox Status: $(if ($installed) { 'Available (Installed)' } else { 'Not Installed (Enable Containers-DisposableClientVM)' })" -ForegroundColor $(if ($installed) { 'Green' } else { 'Yellow' }) }
+            if ($PassThru) { return [PSCustomObject]@{ SandboxInstalled = $installed; Executable = $sandboxExe } }
+            return
+        }
+
         'InstallApps' {
             $winget = Get-Command 'winget.exe' -ErrorAction SilentlyContinue
-            $targets = if ($CustomPackages.Count -gt 0) { $CustomPackages } else { @($script:AppCatalog | Where-Object { $_.Profiles -contains $Profile } | ForEach-Object { $_.Id }) }
+            $targets = if ($CustomPackages.Count -gt 0) { $CustomPackages } else { @($script:AppCatalog | Where-Object { $_.Profiles -contains $normProfile } | ForEach-Object { $_.Id }) }
             $installed = 0; $failed = 0
             if (-not $winget -and -not $isSimulated) {
                 Write-Warning "[Workspace] winget.exe is not installed on this host."

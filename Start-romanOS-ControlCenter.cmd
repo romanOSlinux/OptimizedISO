@@ -18,7 +18,8 @@ if %errorlevel% neq 0 (
 :RunApp
 cd /d "%~dp0"
 set "TARGET_PS1=%~dp0scripts\App\ControlCenter.ps1"
-if not exist "%TARGET_PS1%" set "TARGET_PS1=%~dp0scripts\GUI\romanOS-ControlCenter.ps1"
+if not exist "%TARGET_PS1%" set "TARGET_PS1=%~dp0App\ControlCenter.ps1"
+if not exist "%TARGET_PS1%" set "TARGET_PS1=%WINDIR%\Setup\Scripts\App\ControlCenter.ps1"
 
 if not exist "%TARGET_PS1%" (
     echo [ERROR] Control Center script not found: "%TARGET_PS1%"

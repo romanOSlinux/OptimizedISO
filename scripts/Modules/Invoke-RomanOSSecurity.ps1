@@ -28,7 +28,7 @@ param(
 )
 
 $ErrorActionPreference = 'Continue'
-if ($Unattended) { $Quiet = $true }
+# -Unattended suppresses interactive prompts only; -Quiet controls console output.
 if ($AuditOnly)            { $Action = 'Audit' }
 if ($ApplySafeHardening)   { $Action = 'HardenSafe' }
 if ($ApplyStrictHardening) { $Action = 'HardenStrict' }

@@ -18,7 +18,8 @@ if %errorlevel% neq 0 (
 :RunApp
 cd /d "%~dp0"
 set "TARGET_PS1=%~dp0scripts\App\Studio.ps1"
-if not exist "%TARGET_PS1%" set "TARGET_PS1=%~dp0scripts\GUI\romanOS-Studio.ps1"
+if not exist "%TARGET_PS1%" set "TARGET_PS1=%~dp0App\Studio.ps1"
+if not exist "%TARGET_PS1%" set "TARGET_PS1=%WINDIR%\Setup\Scripts\App\Studio.ps1"
 
 if not exist "%TARGET_PS1%" (
     echo [ERROR] romanOS Studio script not found: "%TARGET_PS1%"

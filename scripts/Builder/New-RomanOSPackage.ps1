@@ -71,9 +71,6 @@ $scriptDirsToCopy = @(
     "Core",
     "App",
     "Modules",
-    "Drivers",
-    "Desktop-Helpers",
-    "Host-Tools",
     "Builder"
 )
 

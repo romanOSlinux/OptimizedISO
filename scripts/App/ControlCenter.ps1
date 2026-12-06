@@ -1980,7 +1980,7 @@ $window.FindName('btnQuickTrimSSD').Add_Click({
 })
 
 $window.FindName('btnQuickAudit').Add_Click({
-    Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSAudit.ps1" -TaskTitle "Auditoria Universal de Optimizacion"
+    Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSAudit.ps1" -Arguments "-Scope Full -Unattended" -TaskTitle "Auditoria Universal de Optimizacion"
 })
 
 $window.FindName('btnQuickLatency').Add_Click({
@@ -1988,11 +1988,11 @@ $window.FindName('btnQuickLatency').Add_Click({
 })
 
 $window.FindName('btnQuickStorageAudit').Add_Click({
-    Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSAudit.ps1" -TaskTitle "Auditoria Forense de Storage y BypassIO" -UseSTA
+    Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSAudit.ps1" -Arguments "-Scope PostInstall -Unattended" -TaskTitle "Auditoria Forense de Storage y BypassIO" -UseSTA
 })
 
 $window.FindName('btnQuickNetAudit').Add_Click({
-    Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSNetwork.ps1" -TaskTitle "Auditoria Forense de Red NDIS y UDP RSC" -UseSTA
+    Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSNetwork.ps1" -Arguments "-Action Audit -Unattended" -TaskTitle "Auditoria Forense de Red NDIS y UDP RSC" -UseSTA
 })
 
 $window.FindName('btnQuickAffinity').Add_Click({
@@ -2000,7 +2000,7 @@ $window.FindName('btnQuickAffinity').Add_Click({
 })
 
 $window.FindName('btnQuickFootprint').Add_Click({
-    Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSAudit.ps1" -TaskTitle "Auditoria Forense de Huella en Reposo (RAM / Procesos)" -UseSTA
+    Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSAudit.ps1" -Arguments "-Scope Footprint -Unattended" -TaskTitle "Auditoria Forense de Huella en Reposo (RAM / Procesos)" -UseSTA
 })
 
 $window.FindName('btnQuickRestoreServices').Add_Click({
@@ -2212,11 +2212,11 @@ $window.FindName('btnRunDebloatInteractive').Add_Click({
 })
 
 $window.FindName('btnRunGamingApps').Add_Click({
-    Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSOptimize.ps1" -Arguments "-Unattended -SkipElevation" -TaskTitle "Optimizacion de Juegos, Apps Electron y VRAM" -UseSTA
+    Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSOptimize.ps1" -Arguments "-Apps -Unattended -SkipElevation" -TaskTitle "Optimizacion de Juegos, Apps Electron y VRAM" -UseSTA
 })
 
 $window.FindName('btnRunLatencyProfiler').Add_Click({
-    Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSTelemetry.ps1" -Arguments "-DurationSeconds 5" -TaskTitle "Profiler Forense de Latencia DPC/ISR en Vivo" -UseSTA
+    Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSTelemetry.ps1" -Arguments "-Mode Latency -DurationSeconds 5 -SkipElevation" -TaskTitle "Profiler Forense de Latencia DPC/ISR en Vivo" -UseSTA
 })
 
 $btnShaders = $window.FindName('btnPurgeGpuShaders')
@@ -2228,15 +2228,15 @@ if ($btnShaders) {
 
 # Thermal & Energy Profiler Handlers
 $window.FindName('btnAuditThermal').Add_Click({
-    Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSTelemetry.ps1" -Arguments "-Action Status -SkipElevation" -TaskTitle "Auditoria Termica y de Throttling" -UseSTA
+    Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSTelemetry.ps1" -Arguments "-Mode Thermal -SkipElevation -Unattended" -TaskTitle "Auditoria Termica y de Throttling" -UseSTA
 })
 
 $window.FindName('btnLiveThermalMonitor').Add_Click({
-    Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSTelemetry.ps1" -Arguments "-Action Monitor -SampleDurationSec 5 -SkipElevation" -TaskTitle "Monitoreo Termico en Vivo (5s)" -UseSTA
+    Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSTelemetry.ps1" -Arguments "-Mode All -DurationSeconds 5 -SkipElevation -Unattended" -TaskTitle "Monitoreo Termico en Vivo (5s)" -UseSTA
 })
 
 $window.FindName('btnCalibrateUltimateEnergy').Add_Click({
-    Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSTelemetry.ps1" -Arguments "-Action CalibrateEnergy -EnergyProfile Ultimate -Unattended" -TaskTitle "Calibracion Energetica & Core Unparking" -UseSTA
+    Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSGameMode.ps1" -Arguments "-Mode SiliconOptimize -Unattended" -TaskTitle "Calibracion Energetica & Core Unparking" -UseSTA
 })
 
 $btnAdaptCpu = $window.FindName('btnAdaptiveCpuOptimizer')
@@ -2249,14 +2249,14 @@ if ($btnAdaptCpu) {
 $btnAudWake = $window.FindName('btnAuditWakeTimers')
 if ($btnAudWake) {
     $btnAudWake.Add_Click({
-        Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSTelemetry.ps1" -Arguments "-Action AuditWakeTimers -SkipElevation" -TaskTitle "Auditoria de Wake Timers y Reposo S0ix" -UseSTA
+        Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSTelemetry.ps1" -Arguments "-Mode WakeTimers -SkipElevation -Unattended" -TaskTitle "Auditoria de Wake Timers y Reposo S0ix" -UseSTA
     })
 }
 
 $btnDisWake = $window.FindName('btnDisableWakeTimers')
 if ($btnDisWake) {
     $btnDisWake.Add_Click({
-        Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSTelemetry.ps1" -Arguments "-Action DisableWakeTimers -Unattended" -TaskTitle "Neutralizacion de Wake Timers Parasitos & Blindaje S0ix" -UseSTA
+        Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSTelemetry.ps1" -Arguments "-Mode WakeTimers -DisableWakeTimers -Unattended" -TaskTitle "Neutralizacion de Wake Timers Parasitos & Blindaje S0ix" -UseSTA
     })
 }
 
@@ -2277,35 +2277,35 @@ $window.FindName('btnResetAffinityGUI').Add_Click({
 $btnAuditStartup = $window.FindName('btnAuditStartupGUI')
 if ($btnAuditStartup) {
     $btnAuditStartup.Add_Click({
-        Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSOptimize.ps1" -Arguments "-Action Status -Unattended" -TaskTitle "Auditoria de Ecosistema de Inicio y Servicios" -UseSTA
+        Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSOptimize.ps1" -Arguments "-Startup -StartupAction Audit -Unattended -SkipElevation" -TaskTitle "Auditoria de Ecosistema de Inicio y Servicios" -UseSTA
     })
 }
 
 $btnOptStartup = $window.FindName('btnOptimizeStartupGUI')
 if ($btnOptStartup) {
     $btnOptStartup.Add_Click({
-        Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSOptimize.ps1" -Arguments "-Action Optimize -Unattended" -TaskTitle "Gobernanza de Inicio y Servicios a Demanda" -UseSTA
+        Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSOptimize.ps1" -Arguments "-Startup -StartupAction Optimize -Unattended" -TaskTitle "Gobernanza de Inicio y Servicios a Demanda" -UseSTA
     })
 }
 
 $btnRestStartup = $window.FindName('btnRestoreStartupGUI')
 if ($btnRestStartup) {
     $btnRestStartup.Add_Click({
-        Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSOptimize.ps1" -Arguments "-Action Restore -Unattended" -TaskTitle "Restauracion de Inicio y Servicios" -UseSTA
+        Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSOptimize.ps1" -Arguments "-Startup -StartupAction Restore -Unattended" -TaskTitle "Restauracion de Inicio y Servicios" -UseSTA
     })
 }
 
 # Handlers: Menus Contextuales Optimizados
 $window.FindName('btnEnableClassicMenu').Add_Click({
-    Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSOptimize.ps1" -Arguments "-EnableClassicMenu -RestartExplorer" -TaskTitle "Habilitar Menu Contextual Clasico (1-Clic)" -UseSTA
+    Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSOptimize.ps1" -Arguments "-ContextMenus -ContextMenuAction Apply -EnableClassicMenu -RestartExplorer -Unattended" -TaskTitle "Habilitar Menu Contextual Clasico (1-Clic)" -UseSTA
 })
 
 $window.FindName('btnApplyFullContextMenu').Add_Click({
-    Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSOptimize.ps1" -Arguments "-Apply -RestartExplorer" -TaskTitle "Aplicar Suite Completa Gamer & Power-User" -UseSTA
+    Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSOptimize.ps1" -Arguments "-ContextMenus -ContextMenuAction Apply -RestartExplorer -Unattended" -TaskTitle "Aplicar Suite Completa Gamer & Power-User" -UseSTA
 })
 
 $window.FindName('btnRestoreModernMenu').Add_Click({
-    Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSOptimize.ps1" -Arguments "-RestoreModernMenu -RestartExplorer" -TaskTitle "Restaurar Menu Moderno Windows 11" -UseSTA
+    Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSOptimize.ps1" -Arguments "-ContextMenus -ContextMenuAction Apply -RestoreModernMenu -RestartExplorer -Unattended" -TaskTitle "Restaurar Menu Moderno Windows 11" -UseSTA
 })
 
 # --- Pestaña 3: Mantenimiento ---
@@ -2321,21 +2321,21 @@ if ($btnRefreshDisk) {
 $btnAuditSpace = $window.FindName('btnAuditInvisibleSpace')
 if ($btnAuditSpace) {
     $btnAuditSpace.Add_Click({
-        Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSMaintenance.ps1" -Arguments "-AuditStorage -Unattended" -TaskTitle "Auditoria Forense de Espacio Oculto y Residuos"
+        Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSMaintenance.ps1" -Arguments "-Mode Analyze -Unattended" -TaskTitle "Auditoria Forense de Espacio Oculto y Residuos"
     })
 }
 
 $btnAnalyzeSxS = $window.FindName('btnAnalyzeWinSxS')
 if ($btnAnalyzeSxS) {
     $btnAnalyzeSxS.Add_Click({
-        Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSMaintenance.ps1" -Arguments "-AnalyzeOnly -Unattended" -TaskTitle "Auditoria de Componentes WinSxS (DISM)"
+        Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSMaintenance.ps1" -Arguments "-Mode Analyze -Unattended" -TaskTitle "Auditoria de Componentes WinSxS (DISM)"
     })
 }
 
 $btnTrim = $window.FindName('btnRunDiskTrim')
 if ($btnTrim) {
     $btnTrim.Add_Click({
-        Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSMaintenance.ps1" -Arguments "-IncludeTrim -Unattended" -TaskTitle "Optimizacion de Almacenamiento SSD (TRIM)"
+        Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSMaintenance.ps1" -Arguments "-Mode Trim -Unattended" -TaskTitle "Optimizacion de Almacenamiento SSD (TRIM)"
     })
 }
 
@@ -2369,12 +2369,11 @@ if ($btnMaintBatch) {
             $cBrowser  = $window.FindName('chkMaintBrowsers')
             $cRecycle  = $window.FindName('chkMaintRecycleBin')
 
-            # Manejo de WinSxS y ResetBase (preserva compatibilidad con asercion -DeepClean -ResetBase)
             if ($cWinSxS -and $cWinSxS.IsChecked) {
                 if ($cReset -and $cReset.IsChecked) {
-                    $argsList += "-DeepClean -ResetBase"
+                    $argsList += "-Mode Deep -IncludeWinSxS -ResetBase"
                 } else {
-                    $argsList += "-IncludeWinSxS"
+                    $argsList += "-Mode Deep -IncludeWinSxS"
                 }
             }
 
@@ -2389,10 +2388,10 @@ if ($btnMaintBatch) {
             if ($cBrowser -and $cBrowser.IsChecked) { $argsList += "-IncludeBrowsers" }
             if ($cRecycle -and $cRecycle.IsChecked) { $argsList += "-IncludeRecycleBin" }
 
-            $argsStr = if ($argsList.Count -gt 0) { $argsList -join " " } else { "-DeepClean -ResetBase" }
+            $argsStr = if ($argsList.Count -gt 0) { $argsList -join " " } else { "-Mode Deep -ResetBase" }
             Start-ControlCenterTask -CommandLine "-NoProfile -ExecutionPolicy Bypass -File `"$tool`" $argsStr -Unattended" -TaskTitle "Higiene y Limpieza Profunda del Sistema Operativo"
         } else {
-            Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSMaintenance.ps1" -Arguments "-DeepClean -ResetBase -Unattended" -TaskTitle "Higiene y Limpieza Profunda del Sistema Operativo"
+            Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSMaintenance.ps1" -Arguments "-Mode Deep -ResetBase -Unattended" -TaskTitle "Higiene y Limpieza Profunda del Sistema Operativo"
         }
     })
 }
@@ -2400,7 +2399,7 @@ if ($btnMaintBatch) {
 $btnExpress = $window.FindName('btnRunMaintenanceExpress')
 if ($btnExpress) {
     $btnExpress.Add_Click({
-        Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSMaintenance.ps1" -Arguments "-Express -Unattended" -TaskTitle "Saneamiento Rapido Express de Sistema"
+        Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSMaintenance.ps1" -Arguments "-Mode Express -Unattended" -TaskTitle "Saneamiento Rapido Express de Sistema"
     })
 }
 
@@ -2408,7 +2407,7 @@ if ($btnExpress) {
 $btnSysRepair = $window.FindName('btnRunSystemRepair')
 if ($btnSysRepair) {
     $btnSysRepair.Add_Click({
-        Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSMaintenance.ps1" -Arguments "-IncludeRepair -Unattended" -TaskTitle "Reparacion Integral de Archivos Protegidos (SFC + DISM)"
+        Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSMaintenance.ps1" -Arguments "-Mode Repair -Unattended" -TaskTitle "Reparacion Integral de Archivos Protegidos (SFC + DISM)"
     })
 }
 
@@ -2423,7 +2422,7 @@ if ($btnWmiNtfs) {
 $btnNgen = $window.FindName('btnRunNgenCompile')
 if ($btnNgen) {
     $btnNgen.Add_Click({
-        Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSMaintenance.ps1" -Arguments "-IncludeNgen -Unattended" -TaskTitle "Precompilacion Nativa de Ensamblados .NET (ngen.exe)"
+        Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSMaintenance.ps1" -Arguments "-Mode Express -IncludeNgen -Unattended" -TaskTitle "Precompilacion Nativa de Ensamblados .NET (ngen.exe)"
     })
 }
 
@@ -2432,9 +2431,10 @@ function Refresh-CCSnapshotsComboBox {
     $cbx = $window.FindName('cbxSnapshotsList')
     if ($cbx) {
         $cbx.Items.Clear()
-        $snapDir = "$env:SystemDrive\romanOS-Snapshots"
+        $baseData = if ($isAdmin -and $env:ProgramData) { $env:ProgramData } else { $env:LOCALAPPDATA }
+        $snapDir = Join-Path (Join-Path $baseData 'romanOS') 'Snapshots'
         if (Test-Path $snapDir) {
-            $snaps = Get-ChildItem -Path $snapDir -Directory -Filter "SNAP-*" | Sort-Object Name -Descending
+            $snaps = Get-ChildItem -Path $snapDir -Directory -Filter "SNAP*" | Sort-Object Name -Descending
             foreach ($s in $snaps) {
                 $cbx.Items.Add($s.Name) | Out-Null
             }
@@ -2456,7 +2456,7 @@ $window.FindName('btnCreateSnapshotGUI').Add_Click({
 })
 
 $window.FindName('btnCreateVssPoint').Add_Click({
-    Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSSnapshot.ps1" -Arguments "-Action CreateVSS -Name `"ControlCenterVSS`" -Unattended" -TaskTitle "Creacion de Punto de Restauracion VSS" -UseSTA
+    Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSSnapshot.ps1" -Arguments "-Action Create -IncludeVSS -Name `"ControlCenterVSS`" -Unattended" -TaskTitle "Creacion de Punto de Restauracion VSS" -UseSTA
 })
 
 $window.FindName('btnRestoreSnapshotGUI').Add_Click({
@@ -2516,7 +2516,7 @@ $window.FindName('btnRemediateDriftGUI').Add_Click({
 })
 
 $window.FindName('btnInstallDriftTaskGUI').Add_Click({
-    Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSAudit.ps1" -Arguments "-Action InstallTask -SkipElevation" -TaskTitle "Instalacion de Tarea Programada Watchdog" -UseSTA
+    Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSAudit.ps1" -Arguments "-Scope Drift -InstallDriftTask -Unattended" -TaskTitle "Instalacion de Tarea Programada Watchdog" -UseSTA
 })
 
 # --- Pestaña 4: Red ---
@@ -2553,7 +2553,7 @@ $window.FindName('btnRunDnsBench').Add_Click({
         } else {
             $netTool = Resolve-ToolScript "Invoke-RomanOSNetwork.ps1"
             if ($netTool) {
-                Start-ControlCenterTask -CommandLine "-STA -NoProfile -ExecutionPolicy Bypass -File `"$netTool`" -TestDNS -Unattended" -TaskTitle "Benchmark DNS en Tiempo Real"
+                Start-ControlCenterTask -CommandLine "-STA -NoProfile -ExecutionPolicy Bypass -File `"$netTool`" -Action TestDNS -Unattended" -TaskTitle "Benchmark DNS en Tiempo Real"
             }
         }
     } catch {
@@ -2598,7 +2598,7 @@ function Invoke-ControlCenterSetDns {
     $netTool = Resolve-ToolScript "Invoke-RomanOSNetwork.ps1"
     $dohFlag = if ($EnableDoH) { " -EnableDoH" } else { "" }
     if ($netTool) {
-        Start-ControlCenterTask -CommandLine "-STA -NoProfile -ExecutionPolicy Bypass -File `"$netTool`" -SetDNS $ProfileId$dohFlag -Unattended" -TaskTitle "Asignar DNS $ProfileName"
+        Start-ControlCenterTask -CommandLine "-STA -NoProfile -ExecutionPolicy Bypass -File `"$netTool`" -Action SetDNS -DnsProvider $ProfileId$dohFlag -Unattended" -TaskTitle "Asignar DNS $ProfileName"
     } else {
         $cmdDns = if ($ProfileId -eq "DHCP") {
             "Set-DnsClientServerAddress -InterfaceIndex `$w.ifIndex -ResetServerAddresses"
@@ -2638,44 +2638,44 @@ $window.FindName('btnResetDnsDhcp').Add_Click({
 
 # Handlers: Optimizacion de Pila de Red y Latencia TCP
 $window.FindName('btnOptimizeNetworkNagle').Add_Click({
-    Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSNetwork.ps1" -Arguments "-NagleOnly -Unattended" -TaskTitle "Optimizacion de Latencia TCP / Nagle (TCP No-Delay)" -UseSTA
+    Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSNetwork.ps1" -Arguments "-Action Optimize -Unattended" -TaskTitle "Optimizacion de Latencia TCP / NDIS / CUBIC" -UseSTA
 })
 
 $window.FindName('btnFullNetworkDiag').Add_Click({
-    Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSNetwork.ps1" -Arguments "-Unattended" -TaskTitle "Diagnostico Completo de Red y Latencia" -UseSTA
+    Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSNetwork.ps1" -Arguments "-Action Audit -Unattended" -TaskTitle "Diagnostico Completo de Red y Latencia" -UseSTA
 })
 
 # --- Pestaña 5: Seguridad & Navegadores ---
 $window.FindName('btnOptAllBrowsers').Add_Click({
-    Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSOptimize.ps1" -Arguments "-Browser All -Unattended" -TaskTitle "Optimizacion Oficial de Navegadores"
+    Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSOptimize.ps1" -Arguments "-Browsers -Browser All -Unattended" -TaskTitle "Optimizacion Oficial de Navegadores"
 })
 
 $window.FindName('btnOptEdge').Add_Click({
-    Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSOptimize.ps1" -Arguments "-Browser Edge -Unattended" -TaskTitle "Optimizar Microsoft Edge"
+    Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSOptimize.ps1" -Arguments "-Browsers -Browser Edge -Unattended" -TaskTitle "Optimizar Microsoft Edge"
 })
 
 $window.FindName('btnOptChrome').Add_Click({
-    Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSOptimize.ps1" -Arguments "-Browser Chrome -Unattended" -TaskTitle "Optimizar Google Chrome"
+    Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSOptimize.ps1" -Arguments "-Browsers -Browser Chrome -Unattended" -TaskTitle "Optimizar Google Chrome"
 })
 
 $window.FindName('btnOptBrave').Add_Click({
-    Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSOptimize.ps1" -Arguments "-Browser Brave -Unattended" -TaskTitle "Optimizar Brave Browser"
+    Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSOptimize.ps1" -Arguments "-Browsers -Browser Brave -Unattended" -TaskTitle "Optimizar Brave Browser"
 })
 
 $window.FindName('btnOptFirefox').Add_Click({
-    Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSOptimize.ps1" -Arguments "-Browser Firefox -Unattended" -TaskTitle "Optimizar Mozilla Firefox"
+    Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSOptimize.ps1" -Arguments "-Browsers -Browser Firefox -Unattended" -TaskTitle "Optimizar Mozilla Firefox"
 })
 
 $window.FindName('btnSecurityAudit').Add_Click({
-    Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSSecurity.ps1" -Arguments "-ShowReport -NonInteractive" -TaskTitle "Auditoria de Seguridad y Hardening"
+    Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSSecurity.ps1" -Arguments "-Action Audit -Unattended" -TaskTitle "Auditoria de Seguridad y Hardening"
 })
 
 $window.FindName('btnApplySafeHardening').Add_Click({
-    Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSSecurity.ps1" -Arguments "-ApplySafeHardening -NonInteractive" -TaskTitle "Hardening de Seguridad Seguro (Gaming-Safe)"
+    Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSSecurity.ps1" -Arguments "-Action HardenSafe -Unattended" -TaskTitle "Hardening de Seguridad Seguro (Gaming-Safe)"
 })
 
 $window.FindName('btnGenerateDiagReport').Add_Click({
-    Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSAudit.ps1" -Arguments "-DesktopOutput" -TaskTitle "Generar Informe Post-Instalacion (HTML)" -UseSTA
+    Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSAudit.ps1" -Arguments "-Scope PostInstall -DesktopOutput -Unattended" -TaskTitle "Generar Informe Post-Instalacion (HTML)" -UseSTA
 })
 
 $window.FindName('btnOpenHtmlDashboards').Add_Click({
@@ -2694,19 +2694,19 @@ $window.FindName('btnOpenHtmlDashboards').Add_Click({
 })
 
 $window.FindName('btnCheckSandbox').Add_Click({
-    Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSWorkspace.ps1" -Arguments "-Action Status" -TaskTitle "Diagnostico romanOS Live Sandbox"
+    Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSWorkspace.ps1" -Arguments "-Action SandboxStatus -Unattended" -TaskTitle "Diagnostico romanOS Live Sandbox"
 })
 
 $window.FindName('btnLaunchSandbox').Add_Click({
     $presetIdx = $window.FindName('cmbSandboxPreset').SelectedIndex
     $preset = switch ($presetIdx) { 1 { "GameModding" } 2 { "DisposableBrowser" } default { "SafeAnalysis" } }
-    Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSWorkspace.ps1" -Arguments "-Action Launch -Preset $preset" -TaskTitle "Lanzar Live Sandbox ($preset)"
+    Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSWorkspace.ps1" -Arguments "-Action Sandbox -SandboxPreset $preset -Unattended" -TaskTitle "Lanzar Live Sandbox ($preset)"
 })
 
 $window.FindName('btnGenerateSandboxWsb').Add_Click({
     $presetIdx = $window.FindName('cmbSandboxPreset').SelectedIndex
     $preset = switch ($presetIdx) { 1 { "GameModding" } 2 { "DisposableBrowser" } default { "SafeAnalysis" } }
-    Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSWorkspace.ps1" -Arguments "-Action GenerateConfig -Preset $preset" -TaskTitle "Generar Perfil WSB ($preset)"
+    Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSWorkspace.ps1" -Arguments "-Action Sandbox -SandboxPreset $preset -ListOnly -Unattended" -TaskTitle "Generar Perfil WSB ($preset)"
 })
 
 # --- Pestaña 6: Drivers & Herramientas ---
@@ -2729,7 +2729,7 @@ $window.FindName('btnCleanDriverStore').Add_Click({
         )
         if ($res -eq [System.Windows.MessageBoxResult]::Yes) {
             Write-CCLog "Iniciando depuración interactiva de DriverStore..."
-            Start-Process -FilePath "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -ArgumentList "-STA -NoProfile -ExecutionPolicy Bypass -File `"$tool`""
+            Start-Process -FilePath "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -ArgumentList "-STA -NoProfile -ExecutionPolicy Bypass -File `"$tool`" -Action Clean"
         }
     } else {
         Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSDrivers.ps1" -Arguments "-Action Clean -Force -Unattended" -TaskTitle "Mantenimiento DriverStore" -UseSTA
@@ -2744,9 +2744,9 @@ $window.FindName('btnMigrateUser').Add_Click({
     $tool = Resolve-ToolScript "Invoke-RomanOSWorkspace.ps1"
     if ($tool) {
         Write-CCLog "Iniciando Asistente de Migracion de Usuario en ventana interactiva..."
-        Start-Process -FilePath "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -ArgumentList "-STA -NoProfile -ExecutionPolicy Bypass -File `"$tool`""
+        Start-Process -FilePath "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -ArgumentList "-STA -NoProfile -ExecutionPolicy Bypass -File `"$tool`" -Action MigrateUser"
     } else {
-        Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSWorkspace.ps1" -TaskTitle "Migración de Usuario" -UseSTA
+        Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSWorkspace.ps1" -Arguments "-Action MigrateUser -ListOnly -Unattended" -TaskTitle "Migración de Usuario" -UseSTA
     }
 })
 
@@ -2758,7 +2758,7 @@ $window.FindName('btnDeployProfileGUI').Add_Click({
     $autoHw = $window.FindName('chkAutoDetectHw').IsChecked
     $incRt = $window.FindName('chkIncludeRuntimes').IsChecked
 
-    $cmd = "-Profile $profileTag -Unattended"
+    $cmd = "-Action InstallApps -Profile $profileTag -Unattended"
     if ($autoHw) { $cmd += " -AutoDetectHardware" }
     if (-not $incRt) { $cmd += " -IncludeRuntimes:`$false" }
     Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSWorkspace.ps1" -Arguments $cmd -TaskTitle "Despliegue de Perfil: $profileTag" -UseSTA
@@ -2773,7 +2773,7 @@ if ($btnDeployCat) {
         $incRt = $window.FindName('chkIncludeRuntimes').IsChecked
 
         $catsArg = if ($catTag -eq 'All') { "Browsers,Gaming,Development,Utilities" } else { $catTag }
-        $cmd = "-Categories $catsArg -Unattended"
+        $cmd = "-Action InstallApps -Categories $catsArg -Unattended"
         if (-not $incRt) { $cmd += " -IncludeRuntimes:`$false" }
         Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSWorkspace.ps1" -Arguments $cmd -TaskTitle "Despliegue WinGet: Categoria $catTag" -UseSTA
     })
@@ -2796,13 +2796,13 @@ $window.FindName('btnSimulateProfileGUI').Add_Click({
     $autoHw = $window.FindName('chkAutoDetectHw').IsChecked
 
     $catsArg = if ($catTag -eq 'All') { "Browsers,Gaming,Development,Utilities" } else { $catTag }
-    $cmd = "-Profile $profileTag -Categories $catsArg -WhatIf -SkipElevation"
+    $cmd = "-Action InstallApps -Profile $profileTag -Categories $catsArg -WhatIf -SkipElevation"
     if ($autoHw) { $cmd += " -AutoDetectHardware" }
     Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSWorkspace.ps1" -Arguments $cmd -TaskTitle "Simulacion de Perfil y Categoria: $profileTag / $catTag" -UseSTA
 })
 
 $window.FindName('btnInstallRuntimesGUI').Add_Click({
-    Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSWorkspace.ps1" -Arguments "-InstallRuntimesOnly -Unattended" -TaskTitle "Instalacion de Runtimes del Sistema" -UseSTA
+    Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSWorkspace.ps1" -Arguments "-Action InstallRuntimes -Unattended" -TaskTitle "Instalacion de Runtimes del Sistema" -UseSTA
 })
 
 # -----------------------------------------------------------------------------
@@ -2942,9 +2942,9 @@ if ($btnValGui) {
 
             $validator = Resolve-ToolScript "Test-ImageBuilder.ps1"
             if ($validator) {
-                Start-ControlCenterTask -CommandLine "-STA -NoProfile -ExecutionPolicy Bypass -File `"$validator`" -Path `"$tempXml`"" -TaskTitle "Validación y Certificación de autounattend.xml"
+                Start-ControlCenterTask -CommandLine "-STA -NoProfile -ExecutionPolicy Bypass -File `"$validator`" -UnattendXmlPath `"$tempXml`"" -TaskTitle "Validación y Certificación de autounattend.xml"
             } else {
-                Invoke-ControlCenterTool -ScriptName "Test-ImageBuilder.ps1" -Arguments "-Path `"$tempXml`"" -TaskTitle "Validación y Certificación de autounattend.xml" -UseSTA
+                Invoke-ControlCenterTool -ScriptName "Test-ImageBuilder.ps1" -Arguments "-UnattendXmlPath `"$tempXml`"" -TaskTitle "Validación y Certificación de autounattend.xml" -UseSTA
             }
         } catch {
             Write-CCLog "Error en validacion de autounattend.xml: $($_.Exception.Message)" -Level "WARN"

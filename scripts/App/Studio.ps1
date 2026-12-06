@@ -1235,7 +1235,7 @@ $btnCleanHost.Add_Click({
     if ($res -eq [System.Windows.MessageBoxResult]::Yes) {
         $scriptEngine = Join-Path $PSScriptRoot "..\Builder\Optimize-RomanOSWim.ps1"
         $escapedEngine = $scriptEngine -replace "'", "''"
-        $arguments = "-NoProfile -ExecutionPolicy Bypass -Command `"& { & '$escapedEngine' -Unattended *>&1 }`""
+        $arguments = "-NoProfile -ExecutionPolicy Bypass -Command `"& { & '$escapedEngine' -CleanResiduals -Unattended *>&1 }`""
         Start-StudioSubProcess -CommandLine $arguments -TaskTitle "Limpieza de Residuos del Host"
     }
 })

@@ -51,7 +51,7 @@ param(
 )
 
 $ErrorActionPreference = 'Continue'
-if ($Unattended) { $Quiet = $true }
+# -Unattended suppresses interactive prompts only; -Quiet controls console output.
 $isSimulated = ($PSBoundParameters.ContainsKey('WhatIf') -or $WhatIfPreference)
 
 # Default to -All when no specific subsystem switch is selected

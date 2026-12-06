@@ -28,7 +28,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-if ($Unattended) { $Quiet = $true }
+# -Unattended suppresses interactive prompts only; -Quiet controls console output.
 $isSimulated = ($PSBoundParameters.ContainsKey('WhatIf') -or $WhatIfPreference)
 
 # -----------------------------------------------------------------------------

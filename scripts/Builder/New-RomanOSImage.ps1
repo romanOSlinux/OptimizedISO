@@ -283,7 +283,6 @@ $script:Headless = [bool]$Headless -or [bool]$PresetFile
 $uiEnginePaths = [System.Collections.Generic.List[string]]::new()
 if ($PSScriptRoot) {
     $uiEnginePaths.Add((Join-Path $PSScriptRoot "Core\RomanOS.UI.ps1"))
-    $uiEnginePaths.Add((Join-Path $PSScriptRoot "UI-Engine.ps1"))
     $uiEnginePaths.Add((Join-Path (Split-Path $PSScriptRoot -Parent) "scripts\Core\RomanOS.UI.ps1"))
     $uiEnginePaths.Add((Join-Path (Split-Path $PSScriptRoot -Parent) "Core\RomanOS.UI.ps1"))
 }
@@ -291,10 +290,8 @@ $loc = Get-Location
 if ($loc) {
     $uiEnginePaths.Add((Join-Path $loc.Path "Core\RomanOS.UI.ps1"))
     $uiEnginePaths.Add((Join-Path $loc.Path "scripts\Core\RomanOS.UI.ps1"))
-    $uiEnginePaths.Add((Join-Path $loc.Path "UI-Engine.ps1"))
 }
 $uiEnginePaths.Add("C:\scripts\Core\RomanOS.UI.ps1")
-$uiEnginePaths.Add("C:\scripts\UI-Engine.ps1")
 $uiEnginePaths.Add("C:\Windows\Setup\Scripts\Core\RomanOS.UI.ps1")
 
 $uiLoaded = $false
@@ -750,7 +747,7 @@ function Write-LogSummary {
         Write-Warn "Error generando reporte Markdown AI_SUMMARY: $($_.Exception.Message)"
     }
 
-    # Mostrar resumen estructurado mediante UI-Engine
+    # Mostrar resumen estructurado mediante RomanOS.UI
     $overallStatus = if ($script:LogErrors.Count -eq 0) {
         if ($script:LogWarns.Count -gt 0) { "WARNING" } else { "SUCCESS" }
     } else {
@@ -778,7 +775,6 @@ function Write-LogSummary {
 $policyEnginePaths = [System.Collections.Generic.List[string]]::new()
 if ($PSScriptRoot) {
     $policyEnginePaths.Add((Join-Path $PSScriptRoot "Core\RomanOS.Policy.ps1"))
-    $policyEnginePaths.Add((Join-Path $PSScriptRoot "Policy-Engine.ps1"))
     $policyEnginePaths.Add((Join-Path (Split-Path $PSScriptRoot -Parent) "scripts\Core\RomanOS.Policy.ps1"))
     $policyEnginePaths.Add((Join-Path (Split-Path $PSScriptRoot -Parent) "Core\RomanOS.Policy.ps1"))
 }
@@ -786,10 +782,8 @@ $loc = Get-Location
 if ($loc) {
     $policyEnginePaths.Add((Join-Path $loc.Path "Core\RomanOS.Policy.ps1"))
     $policyEnginePaths.Add((Join-Path $loc.Path "scripts\Core\RomanOS.Policy.ps1"))
-    $policyEnginePaths.Add((Join-Path $loc.Path "Policy-Engine.ps1"))
 }
 $policyEnginePaths.Add("C:\scripts\Core\RomanOS.Policy.ps1")
-$policyEnginePaths.Add("C:\scripts\Policy-Engine.ps1")
 $policyEnginePaths.Add("C:\Windows\Setup\Scripts\Core\RomanOS.Policy.ps1")
 
 $policyLoaded = $false
@@ -803,7 +797,7 @@ foreach ($p in $policyEnginePaths) {
 if ($policyLoaded) {
     Write-Info "Motor de directivas unificado cargado desde: $p"
 } else {
-    Write-Warn "Core/Policy-Engine.ps1 no detectado. Se utilizaran valores estaticos de respaldo."
+    Write-Warn "Core/RomanOS.Policy.ps1 no detectado. Se utilizaran valores estaticos de respaldo."
 }
 
 #------------------------------------------------------------------------------
@@ -2012,7 +2006,7 @@ function Invoke-RomanOSDismComponentRemoval {
     <#
     .SYNOPSIS
         Remueve componentes y características opcionales de Windows de forma offline mediante DISM
-        basándose en el catálogo canónico SSOT de Policy-Engine.ps1 (inspirado en MSMG Toolkit).
+        basándose en el catálogo canónico SSOT de RomanOS.Policy.ps1 (inspirado en MSMG Toolkit).
     .DESCRIPTION
         Soporta tres tipos de remoción:
         1. Capabilities (FOD - Features On Demand) vía Remove-WindowsCapability o dism.exe /Remove-Capability
@@ -4565,7 +4559,7 @@ if ($script:SkipRuntimes -or $SkipRuntimes) {
         Write-OK "Runtimes Esenciales : Encontrados en '$($runtimesInfo.Path)' [$($runtimesInfo.FileCount) archivos$detailStr]"
         Write-LogEntry -Level "INFO" -Message "Runtimes resueltos: $($runtimesInfo.Path) ($($runtimesInfo.FileCount) archivos)"
     } else {
-        Write-Info "Runtimes Esenciales : No detectados (Opcional - use scripts\Builder\Get-EssentialRuntimes.ps1 si los requiere)"
+        Write-Info "Runtimes Esenciales : No detectados (Opcional - use scripts\Builder\Get-RomanOSRuntimes.ps1 si los requiere)"
         Write-LogEntry -Level "INFO" -Message "Runtimes no detectados. Se omitirá pre-carga."
     }
 }
@@ -4608,7 +4602,7 @@ if ($script:SkipUpdates -or $SkipUpdates) {
     }
     $script:PreflightUpdatesDetected = [bool]$resolvedUpdatesDir
     if (-not $resolvedUpdatesDir) {
-        Write-Info "Actualizaciones (MSU): No detectadas (Opcional - use scripts\Builder\Get-WindowsUpdates.ps1 si requiere parches offline)"
+        Write-Info "Actualizaciones (MSU): No detectadas (Opcional - use scripts\Builder\Get-RomanOSUpdates.ps1 si requiere parches offline)"
         Write-LogEntry -Level "INFO" -Message "Updates no detectados. Se omitirá slipstreaming offline."
     }
 }
@@ -4763,13 +4757,13 @@ Write-OK "La edición de Windows y el disco se seleccionarán durante la instala
 
 $scriptsToInject = @()
 
-# Detectar scripts conocidos disponibles en el repositorio
-$toolkitCandidate     = Join-Path $ScriptsDir "GUI\romanOS-ControlCenter.ps1"
-$debScriptCandidate   = Join-Path $ScriptsDir "Modules\Win11-Debloat-v3-Adaptive.ps1"
-$maintScriptCandidate = Join-Path $ScriptsDir "Modules\Invoke-WindowsMaintenance.ps1"
-$netScriptCandidate   = Join-Path $ScriptsDir "Modules\Win11-Network-Diagnostics-Optimizer.ps1"
-$secScriptCandidate   = Join-Path $ScriptsDir "Modules\Invoke-WindowsSecurityHardening.ps1"
-$contextCandidate     = Join-Path $ScriptsDir "Modules\Add-OptimizedContextMenus.ps1"
+# Detectar scripts canonicos v4.0 disponibles en el repositorio
+$toolkitCandidate     = Join-Path $ScriptsDir "App\ControlCenter.ps1"
+$debScriptCandidate   = Join-Path $ScriptsDir "Modules\Invoke-RomanOSOptimize.ps1"
+$maintScriptCandidate = Join-Path $ScriptsDir "Modules\Invoke-RomanOSMaintenance.ps1"
+$netScriptCandidate   = Join-Path $ScriptsDir "Modules\Invoke-RomanOSNetwork.ps1"
+$secScriptCandidate   = Join-Path $ScriptsDir "Modules\Invoke-RomanOSSecurity.ps1"
+$auditScriptCandidate = Join-Path $ScriptsDir "Modules\Invoke-RomanOSAudit.ps1"
 
 # Verificar si se pasó ruta explícita por parámetro CLI
 if ($detectedVersion -eq "10") {
@@ -4802,25 +4796,24 @@ if ($scriptsToInject.Count -eq 0) {
     $hasMaint   = Test-Path $maintScriptCandidate
     $hasNet     = Test-Path $netScriptCandidate
     $hasSec     = Test-Path $secScriptCandidate
-    $hasContext = Test-Path $contextCandidate
 
     if ($hasToolkit -or ($hasDeb -and $hasMaint)) {
-        Write-Host "  [1] Suite Completa romanOS: Control Center + Debloat + Mantenimiento + Red + Seguridad + Menus [Recomendado]" -ForegroundColor Green
+        Write-Host "  [1] Suite Completa romanOS v4.0: Control Center + Optimize + Maintenance + Network + Security [Recomendado]" -ForegroundColor Green
     }
     if ($hasToolkit) {
-        Write-Host "  [2] romanOS-ControlCenter.ps1 (Hub Maestro Gráfico WPF)" -ForegroundColor White
+        Write-Host "  [2] App\ControlCenter.ps1 (Hub Maestro Gráfico WPF)" -ForegroundColor White
     }
     if ($hasDeb) {
-        Write-Host "  [3] Win11-Debloat-v3-Adaptive.ps1 (Debloat y Optimización Adaptativa)" -ForegroundColor White
+        Write-Host "  [3] Modules\Invoke-RomanOSOptimize.ps1 (Debloat, Inicio y Menú Contextual)" -ForegroundColor White
     }
     if ($hasMaint) {
-        Write-Host "  [4] Invoke-WindowsMaintenance.ps1 (Mantenimiento, Limpieza y Reparación)" -ForegroundColor White
+        Write-Host "  [4] Modules\Invoke-RomanOSMaintenance.ps1 (Mantenimiento, Limpieza y Reparación)" -ForegroundColor White
     }
     if ($hasNet) {
-        Write-Host "  [5] Win11-Network-Diagnostics-Optimizer.ps1 (Diagnóstico de Red y Latencia)" -ForegroundColor White
+        Write-Host "  [5] Modules\Invoke-RomanOSNetwork.ps1 (Diagnóstico de Red, DNS y Navegadores)" -ForegroundColor White
     }
     if ($hasSec) {
-        Write-Host "  [6] Invoke-WindowsSecurityHardening.ps1 (Auditoría de Seguridad y Hardening)" -ForegroundColor White
+        Write-Host "  [6] Modules\Invoke-RomanOSSecurity.ps1 (Auditoría de Seguridad y Hardening)" -ForegroundColor White
     }
 
     Write-Host "  [7] Seleccionar otro archivo .ps1 personalizado..." -ForegroundColor Yellow
@@ -4837,12 +4830,12 @@ if ($scriptsToInject.Count -eq 0) {
 
     switch ($choice) {
         "1" {
-            # Suite Completa
+            # Suite Completa v4.0
             if ($hasToolkit) {
                 $scriptsToInject += @{
                     Source       = $toolkitCandidate
                     DestName     = [System.IO.Path]::GetFileName($toolkitCandidate)
-                    LauncherName = "Lanzar-romanOS-ControlCenter.cmd"
+                    LauncherName = "Start-romanOS-ControlCenter.cmd"
                     ShortcutName = "romanOS Control Center.lnk"
                     Title        = "romanOS Control Center (Hub Central)"
                 }
@@ -4883,15 +4876,6 @@ if ($scriptsToInject.Count -eq 0) {
                     Title        = "Auditoria de Seguridad y Hardening Desacoplado"
                 }
             }
-            if ($hasContext) {
-                $scriptsToInject += @{
-                    Source       = $contextCandidate
-                    DestName     = [System.IO.Path]::GetFileName($contextCandidate)
-                    LauncherName = "Menu Contextual y Clasico.cmd"
-                    ShortcutName = "Menu Contextual y Clasico.lnk"
-                    Title        = "Configuracion de Menus Contextuales y Menu Clasico"
-                }
-            }
         }
 
         "2" {
@@ -4899,7 +4883,7 @@ if ($scriptsToInject.Count -eq 0) {
                 $scriptsToInject += @{
                     Source       = $toolkitCandidate
                     DestName     = [System.IO.Path]::GetFileName($toolkitCandidate)
-                    LauncherName = "Lanzar-romanOS-ControlCenter.cmd"
+                    LauncherName = "Start-romanOS-ControlCenter.cmd"
                     ShortcutName = "romanOS Control Center.lnk"
                     Title        = "romanOS Control Center (Hub Central)"
                 }
@@ -4907,11 +4891,10 @@ if ($scriptsToInject.Count -eq 0) {
         }
 
         "3" {
-            $src = if ($hasDeb) { $debScriptCandidate } elseif ($hasLeg) { $legacyCandidate } else { $null }
-            if ($src) {
+            if ($hasDeb) {
                 $scriptsToInject += @{
-                    Source       = $src
-                    DestName     = [System.IO.Path]::GetFileName($src)
+                    Source       = $debScriptCandidate
+                    DestName     = [System.IO.Path]::GetFileName($debScriptCandidate)
                     LauncherName = "Optimizar Windows (Opcional).cmd"
                     ShortcutName = "Optimizar Sistema (Opcional).lnk"
                     Title        = "Optimizador Adaptativo de Windows $detectedVersion"
@@ -5055,12 +5038,12 @@ if %errorlevel% neq 0 (
 
 cd /d "%WINDIR%\Setup\Scripts"
 
-if exist "%WINDIR%\Setup\Scripts\PostInstall-Diagnostics.ps1" (
-    powershell.exe -STA -NoProfile -ExecutionPolicy Bypass -File "%WINDIR%\Setup\Scripts\PostInstall-Diagnostics.ps1"
-) else if exist "C:\Windows\Setup\Scripts\PostInstall-Diagnostics.ps1" (
-    powershell.exe -STA -NoProfile -ExecutionPolicy Bypass -File "C:\Windows\Setup\Scripts\PostInstall-Diagnostics.ps1"
+if exist "%WINDIR%\Setup\Scripts\Modules\Invoke-RomanOSAudit.ps1" (
+    powershell.exe -STA -NoProfile -ExecutionPolicy Bypass -File "%WINDIR%\Setup\Scripts\Modules\Invoke-RomanOSAudit.ps1" -Scope PostInstall -DesktopOutput -Unattended
+) else if exist "C:\Windows\Setup\Scripts\Modules\Invoke-RomanOSAudit.ps1" (
+    powershell.exe -STA -NoProfile -ExecutionPolicy Bypass -File "C:\Windows\Setup\Scripts\Modules\Invoke-RomanOSAudit.ps1" -Scope PostInstall -DesktopOutput -Unattended
 ) else (
-    echo [ERROR] No se encontro PostInstall-Diagnostics.ps1 en C:\Windows\Setup\Scripts\
+    echo [ERROR] No se encontro Modules\Invoke-RomanOSAudit.ps1 en C:\Windows\Setup\Scripts\
     pause
     exit /b 1
 )
@@ -5103,439 +5086,8 @@ if ($script:SkipRuntimes -or $SkipRuntimes) {
     } else {
         Write-Host "    Carpeta 'Runtimes' no detectada. Se omite pre-carga en `$OEM$." -ForegroundColor Gray
         Add-AuditRecord -Resource "Runtimes (VC++ / DirectX)" -Target '$OEM$' -Status "SKIP" `
-                        -Details "Carpeta Runtimes/ no detectada. Ejecute scripts\Builder\Get-EssentialRuntimes.ps1"
+                        -Details "Carpeta Runtimes/ no detectada. Ejecute scripts\Builder\Get-RomanOSRuntimes.ps1"
     }
-}
-
-# ------------------------------------------------------------------
-# Copiar Motores Core (Policy, Hardware, UI) a sources\$OEM$\$$\Setup\Scripts\Core
-# ------------------------------------------------------------------
-$coreSrcDir = Join-Path $ScriptsDir "Core"
-if (Test-Path $coreSrcDir) {
-    $destCoreDir  = Join-Path $OEMScriptsDir "Core"
-    $destCoreDir1 = Join-Path $OEMScriptsDir1 "Core"
-    if (-not (Test-Path $destCoreDir))  { New-Item -ItemType Directory -Path $destCoreDir -Force | Out-Null }
-    if (-not (Test-Path $destCoreDir1)) { New-Item -ItemType Directory -Path $destCoreDir1 -Force | Out-Null }
-    Copy-Item -Path "$coreSrcDir\*" -Destination $destCoreDir -Recurse -Force
-    Copy-Item -Path "$coreSrcDir\*" -Destination $destCoreDir1 -Recurse -Force
-    Write-OK "Motores del sistema (Core: Policy-Engine, Hardware-Engine, UI-Engine) inyectados en `$OEM`$."
-    Add-AuditRecord -Resource "Motores Core" -Target '$OEM$' -Status "OK" -Details "Copiados a $destCoreDir"
-}
-
-# ------------------------------------------------------------------
-# Copiar Script de Menú Contextual Canónico y Diagnóstico Físico a $OEM$
-# ------------------------------------------------------------------
-$ctxMenuSrc = Join-Path $ScriptsDir "Modules\Add-OptimizedContextMenus.ps1"
-if (Test-Path $ctxMenuSrc) {
-    Copy-Item -Path $ctxMenuSrc -Destination (Join-Path $OEMScriptsDir "Add-OptimizedContextMenus.ps1") -Force
-    Copy-Item -Path $ctxMenuSrc -Destination (Join-Path $OEMScriptsDir1 "Add-OptimizedContextMenus.ps1") -Force
-    Write-OK "Script de menú contextual canónico inyectado en `$OEM`$."
-}
-
-$diagSourceCandidates = @(
-    (Join-Path $ScriptsDir "Modules\PostInstall-Diagnostics.ps1"),
-    (Join-Path (Split-Path $ScriptsDir -Parent) "scripts\Modules\PostInstall-Diagnostics.ps1")
-)
-$physicalDiag = $diagSourceCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
-if ($physicalDiag) {
-    Copy-Item -Path $physicalDiag -Destination (Join-Path $OEMScriptsDir "PostInstall-Diagnostics.ps1") -Force
-    Copy-Item -Path $physicalDiag -Destination (Join-Path $OEMScriptsDir1 "PostInstall-Diagnostics.ps1") -Force
-    Write-OK "Script de diagnóstico integral inyectado desde archivo físico en `$OEM`$."
-}
-
-# ------------------------------------------------------------------
-# Copiar Suite de Gestión de Controladores (Drivers) a sources\$OEM$\$$\Setup\Scripts\Drivers
-# ------------------------------------------------------------------
-$driversSrcDir = Join-Path $ScriptsDir "Drivers"
-if (Test-Path $driversSrcDir) {
-    $destDriversDir  = Join-Path $OEMScriptsDir "Drivers"
-    $destDriversDir1 = Join-Path $OEMScriptsDir1 "Drivers"
-    if (-not (Test-Path $destDriversDir))  { New-Item -ItemType Directory -Path $destDriversDir -Force | Out-Null }
-    if (-not (Test-Path $destDriversDir1)) { New-Item -ItemType Directory -Path $destDriversDir1 -Force | Out-Null }
-    Copy-Item -Path "$driversSrcDir\*" -Destination $destDriversDir -Recurse -Force
-    Copy-Item -Path "$driversSrcDir\*" -Destination $destDriversDir1 -Recurse -Force
-    Write-OK "Suite de gestion de controladores (Drivers) inyectada en `$OEM`$."
-    Add-AuditRecord -Resource "Drivers Suite" -Target '$OEM$' -Status "OK" -Details "Copiados a $destDriversDir"
-}
-
-# ------------------------------------------------------------------
-# Copiar Módulos Complementarios Físicos (Navegadores, Migración, Updates) a $OEM$
-# ------------------------------------------------------------------
-$destModulesDir = Join-Path $OEMScriptsDir "Modules"
-$destModulesDir1 = Join-Path $OEMScriptsDir1 "Modules"
-if (-not (Test-Path $destModulesDir)) { New-Item -ItemType Directory -Path $destModulesDir -Force | Out-Null }
-if (-not (Test-Path $destModulesDir1)) { New-Item -ItemType Directory -Path $destModulesDir1 -Force | Out-Null }
-
-$browserSrc = Join-Path $ScriptsDir "Modules\Optimize-WebBrowsers.ps1"
-if (Test-Path $browserSrc) {
-    Copy-Item -Path $browserSrc -Destination (Join-Path $OEMScriptsDir "Optimize-WebBrowsers.ps1") -Force
-    Copy-Item -Path $browserSrc -Destination (Join-Path $OEMScriptsDir1 "Optimize-WebBrowsers.ps1") -Force
-    Copy-Item -Path $browserSrc -Destination (Join-Path $destModulesDir "Optimize-WebBrowsers.ps1") -Force
-    Copy-Item -Path $browserSrc -Destination (Join-Path $destModulesDir1 "Optimize-WebBrowsers.ps1") -Force
-    $browserCmd = Join-Path $ScriptsDir "Modules\Optimize-WebBrowsers.cmd"
-    if (Test-Path $browserCmd) {
-        Copy-Item -Path $browserCmd -Destination (Join-Path $OEMScriptsDir "Optimize-WebBrowsers.cmd") -Force
-        Copy-Item -Path $browserCmd -Destination (Join-Path $OEMScriptsDir1 "Optimize-WebBrowsers.cmd") -Force
-        Copy-Item -Path $browserCmd -Destination (Join-Path $destModulesDir "Optimize-WebBrowsers.cmd") -Force
-        Copy-Item -Path $browserCmd -Destination (Join-Path $destModulesDir1 "Optimize-WebBrowsers.cmd") -Force
-    }
-    Write-OK "Optimizador oficial de navegadores web inyectado en `$OEM`$."
-    Add-AuditRecord -Resource "Optimize-WebBrowsers" -Target '$OEM$' -Status "OK" -Details "Inyectado en Scripts y Modules"
-}
-
-$userMigSrc = Join-Path $ScriptsDir "Modules\Migrar-Usuario-W11.ps1"
-if (Test-Path $userMigSrc) {
-    Copy-Item -Path $userMigSrc -Destination (Join-Path $OEMScriptsDir "Migrar-Usuario-W11.ps1") -Force
-    Copy-Item -Path $userMigSrc -Destination (Join-Path $OEMScriptsDir1 "Migrar-Usuario-W11.ps1") -Force
-    Copy-Item -Path $userMigSrc -Destination (Join-Path $destModulesDir "Migrar-Usuario-W11.ps1") -Force
-    Copy-Item -Path $userMigSrc -Destination (Join-Path $destModulesDir1 "Migrar-Usuario-W11.ps1") -Force
-    $userMigCmd = Join-Path $ScriptsDir "Modules\Migrar-Usuario-W11.cmd"
-    if (Test-Path $userMigCmd) {
-        Copy-Item -Path $userMigCmd -Destination (Join-Path $OEMScriptsDir "Migrar-Usuario-W11.cmd") -Force
-        Copy-Item -Path $userMigCmd -Destination (Join-Path $OEMScriptsDir1 "Migrar-Usuario-W11.cmd") -Force
-        Copy-Item -Path $userMigCmd -Destination (Join-Path $destModulesDir "Migrar-Usuario-W11.cmd") -Force
-        Copy-Item -Path $userMigCmd -Destination (Join-Path $destModulesDir1 "Migrar-Usuario-W11.cmd") -Force
-    }
-    Write-OK "Herramienta de migracion de usuario inyectada en `$OEM`$."
-    Add-AuditRecord -Resource "Migrar-Usuario-W11" -Target '$OEM$' -Status "OK" -Details "Inyectado en Scripts y Modules"
-}
-
-$updatesSrc = Join-Path $ScriptsDir "Builder\Get-WindowsUpdates.ps1"
-if (Test-Path $updatesSrc) {
-    Copy-Item -Path $updatesSrc -Destination (Join-Path $OEMScriptsDir "Get-WindowsUpdates.ps1") -Force
-    Copy-Item -Path $updatesSrc -Destination (Join-Path $OEMScriptsDir1 "Get-WindowsUpdates.ps1") -Force
-    Copy-Item -Path $updatesSrc -Destination (Join-Path $destModulesDir "Get-WindowsUpdates.ps1") -Force
-    Copy-Item -Path $updatesSrc -Destination (Join-Path $destModulesDir1 "Get-WindowsUpdates.ps1") -Force
-    $updatesCmd = Join-Path $ScriptsDir "Builder\Get-WindowsUpdates.cmd"
-    if (Test-Path $updatesCmd) {
-        Copy-Item -Path $updatesCmd -Destination (Join-Path $OEMScriptsDir "Get-WindowsUpdates.cmd") -Force
-        Copy-Item -Path $updatesCmd -Destination (Join-Path $OEMScriptsDir1 "Get-WindowsUpdates.cmd") -Force
-    }
-    Write-OK "Descargador oficial de Windows Updates inyectado en `$OEM`$."
-    Add-AuditRecord -Resource "Get-WindowsUpdates" -Target '$OEM$' -Status "OK" -Details "Inyectado en Scripts y Modules"
-}
-
-$auditFootprintSrc = Join-Path $ScriptsDir "Modules\Audit-FreshInstallFootprint.ps1"
-if (Test-Path $auditFootprintSrc) {
-    Copy-Item -Path $auditFootprintSrc -Destination (Join-Path $OEMScriptsDir "Audit-FreshInstallFootprint.ps1") -Force
-    Copy-Item -Path $auditFootprintSrc -Destination (Join-Path $OEMScriptsDir1 "Audit-FreshInstallFootprint.ps1") -Force
-    Copy-Item -Path $auditFootprintSrc -Destination (Join-Path $destModulesDir "Audit-FreshInstallFootprint.ps1") -Force
-    Copy-Item -Path $auditFootprintSrc -Destination (Join-Path $destModulesDir1 "Audit-FreshInstallFootprint.ps1") -Force
-    Write-OK "Herramienta de auditoria forense de huella (Footprint) inyectada en `$OEM`$."
-    Add-AuditRecord -Resource "Audit-FreshInstallFootprint" -Target '$OEM$' -Status "OK" -Details "Inyectado en Scripts y Modules"
-}
-
-$memTrimSrc = Join-Path $ScriptsDir "Modules\Optimize-ProcessMemory.ps1"
-$memTrimCmdSrc = Join-Path $ScriptsDir "Modules\Optimize-ProcessMemory.cmd"
-if (Test-Path $memTrimSrc) {
-    Copy-Item -Path $memTrimSrc -Destination (Join-Path $OEMScriptsDir "Optimize-ProcessMemory.ps1") -Force
-    Copy-Item -Path $memTrimSrc -Destination (Join-Path $OEMScriptsDir1 "Optimize-ProcessMemory.ps1") -Force
-    Copy-Item -Path $memTrimSrc -Destination (Join-Path $destModulesDir "Optimize-ProcessMemory.ps1") -Force
-    Copy-Item -Path $memTrimSrc -Destination (Join-Path $destModulesDir1 "Optimize-ProcessMemory.ps1") -Force
-    if (Test-Path $memTrimCmdSrc) {
-        Copy-Item -Path $memTrimCmdSrc -Destination (Join-Path $OEMScriptsDir "Optimize-ProcessMemory.cmd") -Force
-        Copy-Item -Path $memTrimCmdSrc -Destination (Join-Path $destModulesDir "Optimize-ProcessMemory.cmd") -Force
-    }
-    Write-OK "Modulo de poda de memoria (Optimize-ProcessMemory) inyectado en `$OEM`$."
-    Add-AuditRecord -Resource "Optimize-ProcessMemory" -Target '$OEM$' -Status "OK" -Details "Inyectado en Scripts y Modules"
-}
-
-$auditSysSrc = Join-Path $ScriptsDir "Modules\Audit-SystemOptimization.ps1"
-if (Test-Path $auditSysSrc) {
-    Copy-Item -Path $auditSysSrc -Destination (Join-Path $OEMScriptsDir "Audit-SystemOptimization.ps1") -Force
-    Copy-Item -Path $auditSysSrc -Destination (Join-Path $OEMScriptsDir1 "Audit-SystemOptimization.ps1") -Force
-    Copy-Item -Path $auditSysSrc -Destination (Join-Path $destModulesDir "Audit-SystemOptimization.ps1") -Force
-    Copy-Item -Path $auditSysSrc -Destination (Join-Path $destModulesDir1 "Audit-SystemOptimization.ps1") -Force
-    Write-OK "Auditor universal de optimizacion (Audit-SystemOptimization) inyectado en `$OEM`$."
-    Add-AuditRecord -Resource "Audit-SystemOptimization" -Target '$OEM$' -Status "OK" -Details "Inyectado en Scripts y Modules"
-}
-
-$gameDevSwitchSrc = Join-Path $ScriptsDir "Modules\Switch-GameDevMode.ps1"
-$gameDevSwitchCmdSrc = Join-Path $ScriptsDir "Modules\Switch-GameDevMode.cmd"
-if (Test-Path $gameDevSwitchSrc) {
-    Copy-Item -Path $gameDevSwitchSrc -Destination (Join-Path $OEMScriptsDir "Switch-GameDevMode.ps1") -Force
-    Copy-Item -Path $gameDevSwitchSrc -Destination (Join-Path $OEMScriptsDir1 "Switch-GameDevMode.ps1") -Force
-    Copy-Item -Path $gameDevSwitchSrc -Destination (Join-Path $destModulesDir "Switch-GameDevMode.ps1") -Force
-    Copy-Item -Path $gameDevSwitchSrc -Destination (Join-Path $destModulesDir1 "Switch-GameDevMode.ps1") -Force
-    if (Test-Path $gameDevSwitchCmdSrc) {
-        Copy-Item -Path $gameDevSwitchCmdSrc -Destination (Join-Path $OEMScriptsDir "Switch-GameDevMode.cmd") -Force
-        Copy-Item -Path $gameDevSwitchCmdSrc -Destination (Join-Path $OEMScriptsDir1 "Switch-GameDevMode.cmd") -Force
-        Copy-Item -Path $gameDevSwitchCmdSrc -Destination (Join-Path $destModulesDir "Switch-GameDevMode.cmd") -Force
-        Copy-Item -Path $gameDevSwitchCmdSrc -Destination (Join-Path $destModulesDir1 "Switch-GameDevMode.cmd") -Force
-    }
-    Write-OK "Conmutador bimodal Game/Dev (Switch-GameDevMode) inyectado en `$OEM`$."
-    Add-AuditRecord -Resource "Switch-GameDevMode" -Target '$OEM$' -Status "OK" -Details "Inyectado en Scripts y Modules"
-}
-
-$gamingAppsSrc    = Join-Path $ScriptsDir "Modules\Optimize-GamingAndApps.ps1"
-$gamingAppsCmdSrc = Join-Path $ScriptsDir "Modules\Optimize-GamingAndApps.cmd"
-if (Test-Path $gamingAppsSrc) {
-    Copy-Item -Path $gamingAppsSrc -Destination (Join-Path $OEMScriptsDir "Optimize-GamingAndApps.ps1") -Force
-    Copy-Item -Path $gamingAppsSrc -Destination (Join-Path $OEMScriptsDir1 "Optimize-GamingAndApps.ps1") -Force
-    Copy-Item -Path $gamingAppsSrc -Destination (Join-Path $destModulesDir "Optimize-GamingAndApps.ps1") -Force
-    Copy-Item -Path $gamingAppsSrc -Destination (Join-Path $destModulesDir1 "Optimize-GamingAndApps.ps1") -Force
-    if (Test-Path $gamingAppsCmdSrc) {
-        Copy-Item -Path $gamingAppsCmdSrc -Destination (Join-Path $OEMScriptsDir "Optimize-GamingAndApps.cmd") -Force
-        Copy-Item -Path $gamingAppsCmdSrc -Destination (Join-Path $OEMScriptsDir1 "Optimize-GamingAndApps.cmd") -Force
-        Copy-Item -Path $gamingAppsCmdSrc -Destination (Join-Path $destModulesDir "Optimize-GamingAndApps.cmd") -Force
-        Copy-Item -Path $gamingAppsCmdSrc -Destination (Join-Path $destModulesDir1 "Optimize-GamingAndApps.cmd") -Force
-    }
-    Write-OK "Optimizador de Juegos y Apps Electron (Optimize-GamingAndApps) inyectado en `$OEM`$."
-    Add-AuditRecord -Resource "Optimize-GamingAndApps" -Target '$OEM$' -Status "OK" -Details "Inyectado en Scripts y Modules"
-}
-
-$latencyTraceSrc    = Join-Path $ScriptsDir "Modules\Trace-SystemLatency.ps1"
-$latencyTraceCmdSrc = Join-Path $ScriptsDir "Modules\Trace-SystemLatency.cmd"
-if (Test-Path $latencyTraceSrc) {
-    Copy-Item -Path $latencyTraceSrc -Destination (Join-Path $OEMScriptsDir "Trace-SystemLatency.ps1") -Force
-    Copy-Item -Path $latencyTraceSrc -Destination (Join-Path $OEMScriptsDir1 "Trace-SystemLatency.ps1") -Force
-    Copy-Item -Path $latencyTraceSrc -Destination (Join-Path $destModulesDir "Trace-SystemLatency.ps1") -Force
-    Copy-Item -Path $latencyTraceSrc -Destination (Join-Path $destModulesDir1 "Trace-SystemLatency.ps1") -Force
-    if (Test-Path $latencyTraceCmdSrc) {
-        Copy-Item -Path $latencyTraceCmdSrc -Destination (Join-Path $OEMScriptsDir "Trace-SystemLatency.cmd") -Force
-        Copy-Item -Path $latencyTraceCmdSrc -Destination (Join-Path $OEMScriptsDir1 "Trace-SystemLatency.cmd") -Force
-        Copy-Item -Path $latencyTraceCmdSrc -Destination (Join-Path $destModulesDir "Trace-SystemLatency.cmd") -Force
-        Copy-Item -Path $latencyTraceCmdSrc -Destination (Join-Path $destModulesDir1 "Trace-SystemLatency.cmd") -Force
-    }
-    Write-OK "Profiler Forense de Latencia DPC/ISR (Trace-SystemLatency) inyectado en `$OEM`$."
-    Add-AuditRecord -Resource "Trace-SystemLatency" -Target '$OEM$' -Status "OK" -Details "Inyectado en Scripts y Modules"
-}
-
-$snapshotEngineSrc    = Join-Path $ScriptsDir "Modules\Manage-SystemSnapshots.ps1"
-$snapshotEngineCmdSrc = Join-Path $ScriptsDir "Modules\Manage-SystemSnapshots.cmd"
-if (Test-Path $snapshotEngineSrc) {
-    Copy-Item -Path $snapshotEngineSrc -Destination (Join-Path $OEMScriptsDir "Manage-SystemSnapshots.ps1") -Force
-    Copy-Item -Path $snapshotEngineSrc -Destination (Join-Path $OEMScriptsDir1 "Manage-SystemSnapshots.ps1") -Force
-    Copy-Item -Path $snapshotEngineSrc -Destination (Join-Path $destModulesDir "Manage-SystemSnapshots.ps1") -Force
-    Copy-Item -Path $snapshotEngineSrc -Destination (Join-Path $destModulesDir1 "Manage-SystemSnapshots.ps1") -Force
-    if (Test-Path $snapshotEngineCmdSrc) {
-        Copy-Item -Path $snapshotEngineCmdSrc -Destination (Join-Path $OEMScriptsDir "Manage-SystemSnapshots.cmd") -Force
-        Copy-Item -Path $snapshotEngineCmdSrc -Destination (Join-Path $OEMScriptsDir1 "Manage-SystemSnapshots.cmd") -Force
-        Copy-Item -Path $snapshotEngineCmdSrc -Destination (Join-Path $destModulesDir "Manage-SystemSnapshots.cmd") -Force
-        Copy-Item -Path $snapshotEngineCmdSrc -Destination (Join-Path $destModulesDir1 "Manage-SystemSnapshots.cmd") -Force
-    }
-    Write-OK "Motor de Instantaneas y Rollback (Manage-SystemSnapshots) inyectado en `$OEM`$."
-    Add-AuditRecord -Resource "Manage-SystemSnapshots" -Target '$OEM$' -Status "OK" -Details "Inyectado en Scripts y Modules"
-}
-
-$appProfilesSrc    = Join-Path $ScriptsDir "Modules\Deploy-AppProfiles.ps1"
-$appProfilesCmdSrc = Join-Path $ScriptsDir "Modules\Deploy-AppProfiles.cmd"
-if (Test-Path $appProfilesSrc) {
-    Copy-Item -Path $appProfilesSrc -Destination (Join-Path $OEMScriptsDir "Deploy-AppProfiles.ps1") -Force
-    Copy-Item -Path $appProfilesSrc -Destination (Join-Path $OEMScriptsDir1 "Deploy-AppProfiles.ps1") -Force
-    Copy-Item -Path $appProfilesSrc -Destination (Join-Path $destModulesDir "Deploy-AppProfiles.ps1") -Force
-    Copy-Item -Path $appProfilesSrc -Destination (Join-Path $destModulesDir1 "Deploy-AppProfiles.ps1") -Force
-    if (Test-Path $appProfilesCmdSrc) {
-        Copy-Item -Path $appProfilesCmdSrc -Destination (Join-Path $OEMScriptsDir "Deploy-AppProfiles.cmd") -Force
-        Copy-Item -Path $appProfilesCmdSrc -Destination (Join-Path $OEMScriptsDir1 "Deploy-AppProfiles.cmd") -Force
-        Copy-Item -Path $appProfilesCmdSrc -Destination (Join-Path $destModulesDir "Deploy-AppProfiles.cmd") -Force
-        Copy-Item -Path $appProfilesCmdSrc -Destination (Join-Path $destModulesDir1 "Deploy-AppProfiles.cmd") -Force
-    }
-    Write-OK "Gestor de Perfiles de Software y Runtimes de IA (Deploy-AppProfiles) inyectado en `$OEM`$."
-    Add-AuditRecord -Resource "Deploy-AppProfiles" -Target '$OEM$' -Status "OK" -Details "Inyectado en Scripts y Modules"
-}
-
-$thermalEnergySrc    = Join-Path $ScriptsDir "Modules\Monitor-ThermalEnergy.ps1"
-$thermalEnergyCmdSrc = Join-Path $ScriptsDir "Modules\Monitor-ThermalEnergy.cmd"
-if (Test-Path $thermalEnergySrc) {
-    Copy-Item -Path $thermalEnergySrc -Destination (Join-Path $OEMScriptsDir "Monitor-ThermalEnergy.ps1") -Force
-    Copy-Item -Path $thermalEnergySrc -Destination (Join-Path $OEMScriptsDir1 "Monitor-ThermalEnergy.ps1") -Force
-    Copy-Item -Path $thermalEnergySrc -Destination (Join-Path $destModulesDir "Monitor-ThermalEnergy.ps1") -Force
-    Copy-Item -Path $thermalEnergySrc -Destination (Join-Path $destModulesDir1 "Monitor-ThermalEnergy.ps1") -Force
-    if (Test-Path $thermalEnergyCmdSrc) {
-        Copy-Item -Path $thermalEnergyCmdSrc -Destination (Join-Path $OEMScriptsDir "Monitor-ThermalEnergy.cmd") -Force
-        Copy-Item -Path $thermalEnergyCmdSrc -Destination (Join-Path $OEMScriptsDir1 "Monitor-ThermalEnergy.cmd") -Force
-        Copy-Item -Path $thermalEnergyCmdSrc -Destination (Join-Path $destModulesDir "Monitor-ThermalEnergy.cmd") -Force
-        Copy-Item -Path $thermalEnergyCmdSrc -Destination (Join-Path $destModulesDir1 "Monitor-ThermalEnergy.cmd") -Force
-    }
-    Write-OK "Monitor de Throttling Termico y Calibrador Energetico (Monitor-ThermalEnergy) inyectado en `$OEM`$."
-    Add-AuditRecord -Resource "Monitor-ThermalEnergy" -Target '$OEM$' -Status "OK" -Details "Inyectado en Scripts y Modules"
-}
-
-$liveSandboxSrc    = Join-Path $ScriptsDir "Modules\Invoke-LiveSandbox.ps1"
-$liveSandboxCmdSrc = Join-Path $ScriptsDir "Modules\Invoke-LiveSandbox.cmd"
-if (Test-Path $liveSandboxSrc) {
-    Copy-Item -Path $liveSandboxSrc -Destination (Join-Path $OEMScriptsDir "Invoke-LiveSandbox.ps1") -Force
-    Copy-Item -Path $liveSandboxSrc -Destination (Join-Path $OEMScriptsDir1 "Invoke-LiveSandbox.ps1") -Force
-    Copy-Item -Path $liveSandboxSrc -Destination (Join-Path $destModulesDir "Invoke-LiveSandbox.ps1") -Force
-    Copy-Item -Path $liveSandboxSrc -Destination (Join-Path $destModulesDir1 "Invoke-LiveSandbox.ps1") -Force
-    if (Test-Path $liveSandboxCmdSrc) {
-        Copy-Item -Path $liveSandboxCmdSrc -Destination (Join-Path $OEMScriptsDir "Invoke-LiveSandbox.cmd") -Force
-        Copy-Item -Path $liveSandboxCmdSrc -Destination (Join-Path $OEMScriptsDir1 "Invoke-LiveSandbox.cmd") -Force
-        Copy-Item -Path $liveSandboxCmdSrc -Destination (Join-Path $destModulesDir "Invoke-LiveSandbox.cmd") -Force
-        Copy-Item -Path $liveSandboxCmdSrc -Destination (Join-Path $destModulesDir1 "Invoke-LiveSandbox.cmd") -Force
-    }
-    Write-OK "Entorno Sandbox Descartable en Vivo (Invoke-LiveSandbox) inyectado en `$OEM`$."
-    Add-AuditRecord -Resource "Invoke-LiveSandbox" -Target '$OEM$' -Status "OK" -Details "Inyectado en Scripts y Modules"
-}
-
-$watchdogSrc    = Join-Path $ScriptsDir "Modules\Watchdog-ServiceDrift.ps1"
-$watchdogCmdSrc = Join-Path $ScriptsDir "Modules\Watchdog-ServiceDrift.cmd"
-if (Test-Path $watchdogSrc) {
-    Copy-Item -Path $watchdogSrc -Destination (Join-Path $OEMScriptsDir "Watchdog-ServiceDrift.ps1") -Force
-    Copy-Item -Path $watchdogSrc -Destination (Join-Path $OEMScriptsDir1 "Watchdog-ServiceDrift.ps1") -Force
-    Copy-Item -Path $watchdogSrc -Destination (Join-Path $destModulesDir "Watchdog-ServiceDrift.ps1") -Force
-    Copy-Item -Path $watchdogSrc -Destination (Join-Path $destModulesDir1 "Watchdog-ServiceDrift.ps1") -Force
-    if (Test-Path $watchdogCmdSrc) {
-        Copy-Item -Path $watchdogCmdSrc -Destination (Join-Path $OEMScriptsDir "Watchdog-ServiceDrift.cmd") -Force
-        Copy-Item -Path $watchdogCmdSrc -Destination (Join-Path $OEMScriptsDir1 "Watchdog-ServiceDrift.cmd") -Force
-        Copy-Item -Path $watchdogCmdSrc -Destination (Join-Path $destModulesDir "Watchdog-ServiceDrift.cmd") -Force
-        Copy-Item -Path $watchdogCmdSrc -Destination (Join-Path $destModulesDir1 "Watchdog-ServiceDrift.cmd") -Force
-    }
-    Write-OK "Guardian Anti-Drift y Watchdog de Servicios (Watchdog-ServiceDrift) inyectado en `$OEM`$."
-    Add-AuditRecord -Resource "Watchdog-ServiceDrift" -Target '$OEM$' -Status "OK" -Details "Inyectado en Scripts y Modules"
-}
-
-$affinitySrc    = Join-Path $ScriptsDir "Modules\Optimize-InterruptAffinity.ps1"
-$affinityCmdSrc = Join-Path $ScriptsDir "Modules\Optimize-InterruptAffinity.cmd"
-if (Test-Path $affinitySrc) {
-    Copy-Item -Path $affinitySrc -Destination (Join-Path $OEMScriptsDir "Optimize-InterruptAffinity.ps1") -Force
-    Copy-Item -Path $affinitySrc -Destination (Join-Path $OEMScriptsDir1 "Optimize-InterruptAffinity.ps1") -Force
-    Copy-Item -Path $affinitySrc -Destination (Join-Path $destModulesDir "Optimize-InterruptAffinity.ps1") -Force
-    Copy-Item -Path $affinitySrc -Destination (Join-Path $destModulesDir1 "Optimize-InterruptAffinity.ps1") -Force
-    if (Test-Path $affinityCmdSrc) {
-        Copy-Item -Path $affinityCmdSrc -Destination (Join-Path $OEMScriptsDir "Optimize-InterruptAffinity.cmd") -Force
-        Copy-Item -Path $affinityCmdSrc -Destination (Join-Path $OEMScriptsDir1 "Optimize-InterruptAffinity.cmd") -Force
-        Copy-Item -Path $affinityCmdSrc -Destination (Join-Path $destModulesDir "Optimize-InterruptAffinity.cmd") -Force
-        Copy-Item -Path $affinityCmdSrc -Destination (Join-Path $destModulesDir1 "Optimize-InterruptAffinity.cmd") -Force
-    }
-    Write-OK "Calibrador de Afinidad PCIe e Interrupciones IRQ (Optimize-InterruptAffinity) inyectado en `$OEM`$."
-    Add-AuditRecord -Resource "Optimize-InterruptAffinity" -Target '$OEM$' -Status "OK" -Details "Inyectado en Scripts y Modules"
-}
-
-$startupEcoSrc    = Join-Path $ScriptsDir "Modules\Optimize-StartupEcosystem.ps1"
-$startupEcoCmdSrc = Join-Path $ScriptsDir "Modules\Optimize-StartupEcosystem.cmd"
-if (Test-Path $startupEcoSrc) {
-    Copy-Item -Path $startupEcoSrc -Destination (Join-Path $OEMScriptsDir "Optimize-StartupEcosystem.ps1") -Force
-    Copy-Item -Path $startupEcoSrc -Destination (Join-Path $OEMScriptsDir1 "Optimize-StartupEcosystem.ps1") -Force
-    Copy-Item -Path $startupEcoSrc -Destination (Join-Path $destModulesDir "Optimize-StartupEcosystem.ps1") -Force
-    Copy-Item -Path $startupEcoSrc -Destination (Join-Path $destModulesDir1 "Optimize-StartupEcosystem.ps1") -Force
-    if (Test-Path $startupEcoCmdSrc) {
-        Copy-Item -Path $startupEcoCmdSrc -Destination (Join-Path $OEMScriptsDir "Optimize-StartupEcosystem.cmd") -Force
-        Copy-Item -Path $startupEcoCmdSrc -Destination (Join-Path $OEMScriptsDir1 "Optimize-StartupEcosystem.cmd") -Force
-        Copy-Item -Path $startupEcoCmdSrc -Destination (Join-Path $destModulesDir "Optimize-StartupEcosystem.cmd") -Force
-        Copy-Item -Path $startupEcoCmdSrc -Destination (Join-Path $destModulesDir1 "Optimize-StartupEcosystem.cmd") -Force
-    }
-    Write-OK "Gobernador de Inicio y Servicios a Demanda (Optimize-StartupEcosystem) inyectado en `$OEM`$."
-    Add-AuditRecord -Resource "Optimize-StartupEcosystem" -Target '$OEM$' -Status "OK" -Details "Inyectado en Scripts y Modules"
-}
-
-$cpuSiliconSrc    = Join-Path $ScriptsDir "Modules\Optimize-CpuSilicon.ps1"
-$cpuSiliconCmdSrc = Join-Path $ScriptsDir "Modules\Optimize-CpuSilicon.cmd"
-if (Test-Path $cpuSiliconSrc) {
-    Copy-Item -Path $cpuSiliconSrc -Destination (Join-Path $OEMScriptsDir "Optimize-CpuSilicon.ps1") -Force
-    Copy-Item -Path $cpuSiliconSrc -Destination (Join-Path $OEMScriptsDir1 "Optimize-CpuSilicon.ps1") -Force
-    Copy-Item -Path $cpuSiliconSrc -Destination (Join-Path $destModulesDir "Optimize-CpuSilicon.ps1") -Force
-    Copy-Item -Path $cpuSiliconSrc -Destination (Join-Path $destModulesDir1 "Optimize-CpuSilicon.ps1") -Force
-    if (Test-Path $cpuSiliconCmdSrc) {
-        Copy-Item -Path $cpuSiliconCmdSrc -Destination (Join-Path $OEMScriptsDir "Optimize-CpuSilicon.cmd") -Force
-        Copy-Item -Path $cpuSiliconCmdSrc -Destination (Join-Path $OEMScriptsDir1 "Optimize-CpuSilicon.cmd") -Force
-        Copy-Item -Path $cpuSiliconCmdSrc -Destination (Join-Path $destModulesDir "Optimize-CpuSilicon.cmd") -Force
-        Copy-Item -Path $cpuSiliconCmdSrc -Destination (Join-Path $destModulesDir1 "Optimize-CpuSilicon.cmd") -Force
-    }
-    Write-OK "Optimizador de Silicio CPU (Optimize-CpuSilicon) inyectado en `$OEM`$."
-    Add-AuditRecord -Resource "Optimize-CpuSilicon" -Target '$OEM$' -Status "OK" -Details "Inyectado en Scripts y Modules"
-}
-
-$ccScriptSrc   = Join-Path $ScriptsDir "GUI\romanOS-ControlCenter.ps1"
-$ccCmdSrc      = Join-Path (Split-Path $ScriptsDir -Parent) "Lanzar-romanOS-ControlCenter.cmd"
-if (-not (Test-Path $ccCmdSrc)) {
-    $ccCmdSrc  = Join-Path $ScriptsDir "GUI\romanOS-ControlCenter.cmd"
-}
-
-if (Test-Path $ccScriptSrc) {
-    $oemGuiDir  = Join-Path $OEMScriptsDir "GUI"
-    $oemGuiDir1 = Join-Path $OEMScriptsDir1 "GUI"
-    if (-not (Test-Path $oemGuiDir))  { New-Item -ItemType Directory -Path $oemGuiDir -Force | Out-Null }
-    if (-not (Test-Path $oemGuiDir1)) { New-Item -ItemType Directory -Path $oemGuiDir1 -Force | Out-Null }
-    Copy-Item -Path $ccScriptSrc -Destination (Join-Path $oemGuiDir "romanOS-ControlCenter.ps1") -Force
-    Copy-Item -Path $ccScriptSrc -Destination (Join-Path $oemGuiDir1 "romanOS-ControlCenter.ps1") -Force
-    Copy-Item -Path $ccScriptSrc -Destination (Join-Path $OEMScriptsDir "romanOS-ControlCenter.ps1") -Force
-    Copy-Item -Path $ccScriptSrc -Destination (Join-Path $OEMScriptsDir1 "romanOS-ControlCenter.ps1") -Force
-    Copy-Item -Path $ccScriptSrc -Destination (Join-Path $destModulesDir "romanOS-ControlCenter.ps1") -Force
-    Copy-Item -Path $ccScriptSrc -Destination (Join-Path $destModulesDir1 "romanOS-ControlCenter.ps1") -Force
-
-    if (Test-Path $ccCmdSrc) {
-        Copy-Item -Path $ccCmdSrc -Destination (Join-Path $OEMScriptsDir "Lanzar-romanOS-ControlCenter.cmd") -Force
-        Copy-Item -Path $ccCmdSrc -Destination (Join-Path $OEMScriptsDir1 "Lanzar-romanOS-ControlCenter.cmd") -Force
-        if ($OEMDesktopDir -and (Test-Path $OEMDesktopDir)) {
-            Copy-Item -Path $ccCmdSrc -Destination (Join-Path $OEMDesktopDir "Lanzar-romanOS-ControlCenter.cmd") -Force
-        }
-    }
-    Write-OK "romanOS Control Center (GUI y Lanzador CMD) inyectado en `$OEM`$."
-    Add-AuditRecord -Resource "romanOS-ControlCenter" -Target '$OEM$' -Status "OK" -Details "Inyectado en Scripts/GUI, Modules y Public Desktop"
-}
-
-# ------------------------------------------------------------------
-# Inyectar Suite de Desktop Helpers y Reversibilidad (PLAN-0114)
-# ------------------------------------------------------------------
-$helpersDirSrc = Join-Path $ScriptsDir "Desktop-Helpers"
-$helpersModSrc = Join-Path $ScriptsDir "Modules\Desktop-Helpers.ps1"
-
-if (Test-Path $helpersDirSrc) {
-    $oemHelpersDir  = Join-Path $OEMScriptsDir "DesktopHelpers"
-    $oemHelpersDir1 = Join-Path $OEMScriptsDir1 "DesktopHelpers"
-    if (-not (Test-Path $oemHelpersDir))  { New-Item -ItemType Directory -Path $oemHelpersDir -Force | Out-Null }
-    if (-not (Test-Path $oemHelpersDir1)) { New-Item -ItemType Directory -Path $oemHelpersDir1 -Force | Out-Null }
-
-    Copy-Item -Path "$helpersDirSrc\*" -Destination $oemHelpersDir -Recurse -Force
-    Copy-Item -Path "$helpersDirSrc\*" -Destination $oemHelpersDir1 -Recurse -Force
-
-    if (Test-Path $helpersModSrc) {
-        Copy-Item -Path $helpersModSrc -Destination (Join-Path $destModulesDir "Desktop-Helpers.ps1") -Force
-        Copy-Item -Path $helpersModSrc -Destination (Join-Path $destModulesDir1 "Desktop-Helpers.ps1") -Force
-        Copy-Item -Path $helpersModSrc -Destination (Join-Path $oemHelpersDir "Desktop-Helpers.ps1") -Force
-        Copy-Item -Path $helpersModSrc -Destination (Join-Path $oemHelpersDir1 "Desktop-Helpers.ps1") -Force
-    }
-
-    if ($OEMDesktopDir -and (Test-Path $OEMDesktopDir)) {
-        $desktopHelpersTarget = Join-Path $OEMDesktopDir "romanOS Helpers"
-        if (-not (Test-Path $desktopHelpersTarget)) { New-Item -ItemType Directory -Path $desktopHelpersTarget -Force | Out-Null }
-        Copy-Item -Path "$helpersDirSrc\*" -Destination $desktopHelpersTarget -Recurse -Force
-        if (Test-Path $helpersModSrc) {
-            Copy-Item -Path $helpersModSrc -Destination (Join-Path $desktopHelpersTarget "Desktop-Helpers.ps1") -Force
-        }
-    }
-
-    Write-OK "Suite de Reversibilidad 'romanOS Helpers' inyectada en `$OEM`$ y Public Desktop."
-    Add-AuditRecord -Resource "Desktop-Helpers" -Target '$OEM$' -Status "OK" -Details "Inyectado en DesktopHelpers y Public Desktop"
-}
-
-# ------------------------------------------------------------------
-# Garantizar Presencia de Submódulos del Toolkit Maestro en $OEM$
-# ------------------------------------------------------------------
-$suiteSubmodules = @(
-    @{ Path = $debScriptCandidate; Name = [System.IO.Path]::GetFileName($debScriptCandidate) },
-    @{ Path = $maintScriptCandidate; Name = [System.IO.Path]::GetFileName($maintScriptCandidate) },
-    @{ Path = $netScriptCandidate; Name = [System.IO.Path]::GetFileName($netScriptCandidate) },
-    @{ Path = $secScriptCandidate; Name = [System.IO.Path]::GetFileName($secScriptCandidate) },
-    @{ Path = $toolkitCandidate; Name = [System.IO.Path]::GetFileName($toolkitCandidate) }
-)
-foreach ($subm in $suiteSubmodules) {
-    if ($subm.Path -and (Test-Path $subm.Path)) {
-        $destFile  = Join-Path $OEMScriptsDir $subm.Name
-        $destFile1 = Join-Path $OEMScriptsDir1 $subm.Name
-        if (-not (Test-Path $destFile))  { Copy-Item -Path $subm.Path -Destination $destFile -Force }
-        if (-not (Test-Path $destFile1)) { Copy-Item -Path $subm.Path -Destination $destFile1 -Force }
-    }
-}
-
-# ------------------------------------------------------------------
-# Copiar Host-Tools y Suite de Despliegue en $OEM$ y Public Desktop (PLAN-0063)
-# ------------------------------------------------------------------
-$hostSetupSrc   = Join-Path $ScriptsDir "Host-Tools\Desplegar-Setup-Host.ps1"
-$hostSetupCmd   = Join-Path $ScriptsDir "Host-Tools\Desplegar-Setup-Host.cmd"
-
-if (Test-Path $hostSetupSrc) {
-    Copy-Item -Path $hostSetupSrc -Destination (Join-Path $OEMScriptsDir "Desplegar-Setup-Host.ps1") -Force
-    Copy-Item -Path $hostSetupSrc -Destination (Join-Path $OEMScriptsDir1 "Desplegar-Setup-Host.ps1") -Force
-}
-if (Test-Path $hostSetupCmd) {
-    Copy-Item -Path $hostSetupCmd -Destination (Join-Path $OEMScriptsDir "Desplegar-Setup-Host.cmd") -Force
-    Copy-Item -Path $hostSetupCmd -Destination (Join-Path $OEMScriptsDir1 "Desplegar-Setup-Host.cmd") -Force
-    Copy-Item -Path $hostSetupCmd -Destination (Join-Path $OEMDesktopDir "Desplegar-Setup-Host.cmd") -Force
-    Write-OK "Lanzador modular (Desplegar-Setup-Host) inyectado en `$OEMScriptsDir y Public Desktop."
-    Add-AuditRecord -Resource "Desplegar-Setup-Host" -Target '$OEM$' -Status "OK" -Details "Inyectado en Scripts y Public Desktop"
 }
 
 # ------------------------------------------------------------------
@@ -5556,6 +5108,19 @@ foreach ($folderPair in @(
             Copy-Item -Path "$($folderPair.Src)\*" -Destination $dstDir -Recurse -Force
         }
     }
+}
+Write-OK "Payload canonico romanOS v4.0 (Core, Modules, App, locales, presets) inyectado en `$OEM`$."
+Add-AuditRecord -Resource "romanOS v4.0 Suite" -Target '$OEM$' -Status "OK" -Details "Inyectados Core, Modules, App, locales y presets"
+
+$ccCmdSrc = Join-Path $v4RepoRoot "Start-romanOS-ControlCenter.cmd"
+if (Test-Path -LiteralPath $ccCmdSrc) {
+    Copy-Item -LiteralPath $ccCmdSrc -Destination (Join-Path $OEMScriptsDir "Start-romanOS-ControlCenter.cmd") -Force
+    Copy-Item -LiteralPath $ccCmdSrc -Destination (Join-Path $OEMScriptsDir1 "Start-romanOS-ControlCenter.cmd") -Force
+    if ($OEMDesktopDir -and (Test-Path -LiteralPath $OEMDesktopDir)) {
+        Copy-Item -LiteralPath $ccCmdSrc -Destination (Join-Path $OEMDesktopDir "Start-romanOS-ControlCenter.cmd") -Force
+    }
+    Write-OK "Lanzador oficial Start-romanOS-ControlCenter.cmd inyectado en `$OEM`$ y Public Desktop."
+    Add-AuditRecord -Resource "Start-romanOS-ControlCenter.cmd" -Target '$OEM$' -Status "OK" -Details "Inyectado en Scripts y Public Desktop"
 }
 
 #------------------------------------------------------------------------------
@@ -5623,10 +5188,10 @@ REM Sincronizacion Canonica de Menu Contextual (romanOS Suite)
 REM Aplica menus en cascada nativos y restaura menu clasico en Win11
 REM ===========================================================
 echo [%DATE% %TIME%] Registrando funciones de menu contextual optimizado... >> "%LOG%"
-if exist "%SCRIPTS_DIR%\Add-OptimizedContextMenus.ps1" (
-    "%PS%" -STA -NoProfile -ExecutionPolicy Bypass -File "%SCRIPTS_DIR%\Add-OptimizedContextMenus.ps1" -Apply -EnableClassicMenu -Quiet >> "%LOG%" 2>&1
+if exist "%SCRIPTS_DIR%\Modules\Invoke-RomanOSOptimize.ps1" (
+    "%PS%" -STA -NoProfile -ExecutionPolicy Bypass -File "%SCRIPTS_DIR%\Modules\Invoke-RomanOSOptimize.ps1" -Action ContextMenu -ClassicMenu -Unattended >> "%LOG%" 2>&1
 ) else (
-    echo [%DATE% %TIME%] [WARN] Add-OptimizedContextMenus.ps1 no encontrado en %SCRIPTS_DIR% >> "%LOG%"
+    echo [%DATE% %TIME%] [WARN] Modules\Invoke-RomanOSOptimize.ps1 no encontrado en %SCRIPTS_DIR% >> "%LOG%"
 )
 
 REM ===========================================================
@@ -5657,9 +5222,9 @@ REM Auditoria y Diagnostico Integral Post-Instalacion (PLAN-0076)
 REM ===========================================================
 echo [%DATE% %TIME%] SetupComplete.cmd finalizado exitosamente. >> "%LOG%"
 echo romanOS Setup Completed [%DATE% %TIME%] > "%SCRIPTS_DIR%\.setup_completed"
-if exist "%SCRIPTS_DIR%\PostInstall-Diagnostics.ps1" (
+if exist "%SCRIPTS_DIR%\Modules\Invoke-RomanOSAudit.ps1" (
     echo [%DATE% %TIME%] Lanzando auditoria post-instalacion en segundo plano... >> "%LOG%"
-    start "" /b "%PS%" -NoProfile -ExecutionPolicy Bypass -File "%SCRIPTS_DIR%\PostInstall-Diagnostics.ps1" -DesktopOutput -ExpectedProfile __OPT_PROFILE__ -ExpectedBlockOneDrive:__BLOCK_ONEDRIVE__ >> "%LOG%" 2>&1
+    start "" /b "%PS%" -NoProfile -ExecutionPolicy Bypass -File "%SCRIPTS_DIR%\Modules\Invoke-RomanOSAudit.ps1" -Scope PostInstall -DesktopOutput -ExpectedProfile __OPT_PROFILE__ -Unattended >> "%LOG%" 2>&1
 )
 exit /b 0
 '@
@@ -5693,20 +5258,12 @@ $tasksBlock += @"
 "%PS%" -NoProfile -ExecutionPolicy Bypass -Command "`$ws = New-Object -ComObject WScript.Shell; `$sm = if (`$env:ProgramData) { \"`$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Herramientas del Sistema\" } else { 'C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Herramientas del Sistema' }; if (-not (Test-Path `$sm)) { New-Item -ItemType Directory -Path `$sm -Force | Out-Null }; `$sc = `$ws.CreateShortcut(\"`$sm\Auditar Instalacion.lnk\"); `$sc.TargetPath = '%WINDIR%\Setup\Scripts\Auditar-Instalacion.cmd'; `$sc.WorkingDirectory = '%WINDIR%\Setup\Scripts'; `$sc.Description = 'Auditar y Diagnosticar Instalacion de Windows'; `$sc.IconLocation = '%SystemRoot%\System32\imageres.dll,104'; `$sc.Save()" >> "%LOG%" 2>&1
 "@ + "`r`n"
 
-# Acceso directo para Desplegar Setup Dev y Gaming en el Escritorio Publico (PLAN-0063)
+# Acceso directo para romanOS Control Center en Menu Inicio y Escritorio (PLAN-0086 / v4.0)
 $tasksBlock += @"
-if exist "%WINDIR%\Setup\Scripts\Desplegar-Setup-Host.cmd" (
-    echo [%DATE% %TIME%] Creando acceso directo de Setup Dev y Gaming en Escritorio... >> "%LOG%"
-    "%PS%" -NoProfile -ExecutionPolicy Bypass -Command "`$ws = New-Object -ComObject WScript.Shell; `$dt = [System.Environment]::GetFolderPath('CommonDesktopDirectory'); if (Test-Path `$dt) { `$sc = `$ws.CreateShortcut(\"`$dt\Desplegar Setup Dev y Gaming.lnk\"); `$sc.TargetPath = '%WINDIR%\Setup\Scripts\Desplegar-Setup-Host.cmd'; `$sc.WorkingDirectory = '%WINDIR%\Setup\Scripts'; `$sc.Description = 'Suite Modular de Despliegue (Dev-IA y Gaming)'; `$sc.IconLocation = '%SystemRoot%\System32\shell32.dll,277'; `$sc.Save() }" >> "%LOG%" 2>&1
-)
-"@ + "`r`n"
-
-# Acceso directo para romanOS Control Center en Menu Inicio y Escritorio (PLAN-0086)
-$tasksBlock += @"
-if exist "%WINDIR%\Setup\Scripts\Lanzar-romanOS-ControlCenter.cmd" (
+if exist "%WINDIR%\Setup\Scripts\Start-romanOS-ControlCenter.cmd" (
     echo [%DATE% %TIME%] Creando accesos directos para romanOS Control Center... >> "%LOG%"
-    "%PS%" -NoProfile -ExecutionPolicy Bypass -Command "`$ws = New-Object -ComObject WScript.Shell; `$sm = if (`$env:ProgramData) { \"`$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Herramientas del Sistema\" } else { 'C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Herramientas del Sistema' }; if (-not (Test-Path `$sm)) { New-Item -ItemType Directory -Path `$sm -Force | Out-Null }; `$sc = `$ws.CreateShortcut(\"`$sm\romanOS Control Center.lnk\"); `$sc.TargetPath = '%WINDIR%\Setup\Scripts\Lanzar-romanOS-ControlCenter.cmd'; `$sc.WorkingDirectory = '%WINDIR%\Setup\Scripts'; `$sc.Description = 'Centro de Control y Optimizacion romanOS'; `$sc.IconLocation = '%SystemRoot%\System32\imageres.dll,109'; `$sc.Save()" >> "%LOG%" 2>&1
-    "%PS%" -NoProfile -ExecutionPolicy Bypass -Command "`$ws = New-Object -ComObject WScript.Shell; `$dt = [System.Environment]::GetFolderPath('CommonDesktopDirectory'); if (Test-Path `$dt) { `$sc = `$ws.CreateShortcut(\"`$dt\romanOS Control Center.lnk\"); `$sc.TargetPath = '%WINDIR%\Setup\Scripts\Lanzar-romanOS-ControlCenter.cmd'; `$sc.WorkingDirectory = '%WINDIR%\Setup\Scripts'; `$sc.Description = 'Centro de Control y Optimizacion romanOS'; `$sc.IconLocation = '%SystemRoot%\System32\imageres.dll,109'; `$sc.Save() }" >> "%LOG%" 2>&1
+    "%PS%" -NoProfile -ExecutionPolicy Bypass -Command "`$ws = New-Object -ComObject WScript.Shell; `$sm = if (`$env:ProgramData) { \"`$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Herramientas del Sistema\" } else { 'C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Herramientas del Sistema' }; if (-not (Test-Path `$sm)) { New-Item -ItemType Directory -Path `$sm -Force | Out-Null }; `$sc = `$ws.CreateShortcut(\"`$sm\romanOS Control Center.lnk\"); `$sc.TargetPath = '%WINDIR%\Setup\Scripts\Start-romanOS-ControlCenter.cmd'; `$sc.WorkingDirectory = '%WINDIR%\Setup\Scripts'; `$sc.Description = 'Centro de Control y Optimizacion romanOS'; `$sc.IconLocation = '%SystemRoot%\System32\imageres.dll,109'; `$sc.Save()" >> "%LOG%" 2>&1
+    "%PS%" -NoProfile -ExecutionPolicy Bypass -Command "`$ws = New-Object -ComObject WScript.Shell; `$dt = [System.Environment]::GetFolderPath('CommonDesktopDirectory'); if (Test-Path `$dt) { `$sc = `$ws.CreateShortcut(\"`$dt\romanOS Control Center.lnk\"); `$sc.TargetPath = '%WINDIR%\Setup\Scripts\Start-romanOS-ControlCenter.cmd'; `$sc.WorkingDirectory = '%WINDIR%\Setup\Scripts'; `$sc.Description = 'Centro de Control y Optimizacion romanOS'; `$sc.IconLocation = '%SystemRoot%\System32\imageres.dll,109'; `$sc.Save() }" >> "%LOG%" 2>&1
 )
 "@ + "`r`n"
 
@@ -5742,15 +5299,15 @@ reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProf
 reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile" /v SystemResponsiveness /t REG_DWORD /d 10 /f >> "%LOG%" 2>&1
 
 REM ===========================================================
-REM Calibracion Automatica de Afinidad PCIe/IRQ y Gobernanza de Inicio (PLAN-0158/0159)
+REM Calibracion Automatica de Afinidad PCIe/IRQ y Gobernanza de Inicio (v4.0)
 REM ===========================================================
-if exist "%SCRIPTS_DIR%\Optimize-InterruptAffinity.ps1" (
+if exist "%SCRIPTS_DIR%\Modules\Invoke-RomanOSGameMode.ps1" (
     echo [%DATE% %TIME%] Calibrando prioridad MSI-X y afinidad de interrupciones PCIe... >> "%LOG%"
-    "%PS%" -NoProfile -ExecutionPolicy Bypass -File "%SCRIPTS_DIR%\Optimize-InterruptAffinity.ps1" -Action Optimize -Unattended >> "%LOG%" 2>&1
+    "%PS%" -NoProfile -ExecutionPolicy Bypass -File "%SCRIPTS_DIR%\Modules\Invoke-RomanOSGameMode.ps1" -Mode IrqOptimize -Unattended >> "%LOG%" 2>&1
 )
-if exist "%SCRIPTS_DIR%\Optimize-StartupEcosystem.ps1" (
+if exist "%SCRIPTS_DIR%\Modules\Invoke-RomanOSOptimize.ps1" (
     echo [%DATE% %TIME%] Optimizando ecosistema de inicio y servicios a demanda... >> "%LOG%"
-    "%PS%" -NoProfile -ExecutionPolicy Bypass -File "%SCRIPTS_DIR%\Optimize-StartupEcosystem.ps1" -Action Optimize -Unattended >> "%LOG%" 2>&1
+    "%PS%" -NoProfile -ExecutionPolicy Bypass -File "%SCRIPTS_DIR%\Modules\Invoke-RomanOSOptimize.ps1" -Action StartupOptimize -Unattended >> "%LOG%" 2>&1
 )
 
 REM ===========================================================
@@ -5837,7 +5394,7 @@ if (Get-Command "Export-RomanOSBrowserCommands" -ErrorAction SilentlyContinue) {
     $browserPoliciesBlock = @"
 REM ===========================================================
 REM Optimizacion y Debloat Oficial de Navegadores Web (GPO)
-REM Fuente SSOT: Core/Policy-Engine.ps1
+REM Fuente SSOT: Core/RomanOS.Policy.ps1
 REM Refs: learn.microsoft.com/deployedge/microsoft-edge-policies
 REM Refs: chromeenterprise.google/policies/
 REM ===========================================================
@@ -5909,27 +5466,10 @@ try {
     Write-Warning "Fallo al crear acceso directo Auditar Instalacion: `$(`$_.Exception.Message)"
 }
 
-if (Test-Path "$scriptsDir\Desplegar-Setup-Host.cmd") {
-    `$dt = [System.Environment]::GetFolderPath('CommonDesktopDirectory')
-    if (-not `$dt -or -not (Test-Path `$dt)) { `$dt = if (`$env:PUBLIC) { "`$env:PUBLIC\Desktop" } else { "C:\Users\Public\Desktop" } }
-    if (Test-Path `$dt) {
-        try {
-            `$scHost = `$ws.CreateShortcut("`$dt\Desplegar Setup Dev y Gaming.lnk")
-            `$scHost.TargetPath = "$scriptsDir\Desplegar-Setup-Host.cmd"
-            `$scHost.WorkingDirectory = "$scriptsDir"
-            `$scHost.Description = 'Suite Modular de Despliegue (Dev-IA y Gaming)'
-            `$scHost.IconLocation = '%SystemRoot%\System32\shell32.dll,277'
-            `$scHost.Save()
-        } catch {
-            Write-Warning "Fallo al crear acceso directo Desplegar Setup: `$(`$_.Exception.Message)"
-        }
-    }
-}
-
-if (Test-Path "$scriptsDir\Lanzar-romanOS-ControlCenter.cmd") {
+if (Test-Path "$scriptsDir\Start-romanOS-ControlCenter.cmd") {
     try {
         `$scCC = `$ws.CreateShortcut("`$sm\romanOS Control Center.lnk")
-        `$scCC.TargetPath = "$scriptsDir\Lanzar-romanOS-ControlCenter.cmd"
+        `$scCC.TargetPath = "$scriptsDir\Start-romanOS-ControlCenter.cmd"
         `$scCC.WorkingDirectory = "$scriptsDir"
         `$scCC.Description = 'Centro de Control y Optimizacion romanOS'
         `$scCC.IconLocation = '%SystemRoot%\System32\imageres.dll,109'
@@ -5942,7 +5482,7 @@ if (Test-Path "$scriptsDir\Lanzar-romanOS-ControlCenter.cmd") {
     if (Test-Path `$dt) {
         try {
             `$scCCDt = `$ws.CreateShortcut("`$dt\romanOS Control Center.lnk")
-            `$scCCDt.TargetPath = "$scriptsDir\Lanzar-romanOS-ControlCenter.cmd"
+            `$scCCDt.TargetPath = "$scriptsDir\Start-romanOS-ControlCenter.cmd"
             `$scCCDt.WorkingDirectory = "$scriptsDir"
             `$scCCDt.Description = 'Centro de Control y Optimizacion romanOS'
             `$scCCDt.IconLocation = '%SystemRoot%\System32\imageres.dll,109'
@@ -5950,28 +5490,6 @@ if (Test-Path "$scriptsDir\Lanzar-romanOS-ControlCenter.cmd") {
         } catch {
             Write-Warning "Fallo al crear acceso directo Control Center Desktop: `$(`$_.Exception.Message)"
         }
-    }
-
-    # Desplegar Suite de romanOS Helpers en Public Desktop
-    try {
-        `$helpersDesktop = "`$dt\romanOS Helpers"
-        if (-not (Test-Path `$helpersDesktop)) { New-Item -ItemType Directory -Path `$helpersDesktop -Force | Out-Null }
-        `$helpersSrc = "`$scriptsDir\DesktopHelpers"
-        if (Test-Path `$helpersSrc) {
-            Get-ChildItem "`$helpersSrc\*.cmd" | ForEach-Object {
-                try {
-                    `$scH = `$ws.CreateShortcut("`$helpersDesktop\`($_.BaseName).lnk")
-                    `$scH.TargetPath = `$_.FullName
-                    `$scH.WorkingDirectory = `$helpersSrc
-                    `$scH.IconLocation = '%SystemRoot%\System32\imageres.dll,109'
-                    `$scH.Save()
-                } catch {
-                    Write-Warning "Fallo al crear acceso directo helper `$(`$_.Name): `$(`$_.Exception.Message)"
-                }
-            }
-        }
-    } catch {
-        Write-Warning "Fallo al crear carpeta romanOS Helpers en escritorio: `$(`$_.Exception.Message)"
     }
 }
 "@)
@@ -6003,7 +5521,7 @@ if %errorLevel% neq 0 (
 )
 cd /d "%~dp0"
 title Auditoria y Diagnostico Post-Instalacion de Windows
-powershell.exe -STA -NoProfile -ExecutionPolicy Bypass -File "%WINDIR%\Setup\Scripts\PostInstall-Diagnostics.ps1" -DesktopOutput -ShowInNotepad -ExpectedProfile __OPT_PROFILE__ -ExpectedBlockOneDrive:__BLOCK_ONEDRIVE__
+powershell.exe -STA -NoProfile -ExecutionPolicy Bypass -File "%WINDIR%\Setup\Scripts\Modules\Invoke-RomanOSAudit.ps1" -Scope PostInstall -DesktopOutput -ExpectedProfile __OPT_PROFILE__ -Unattended
 pause
 '@
 
@@ -6899,7 +6417,7 @@ if ($wimFile) {
                             -ExecutionApplied $false `
                             -ExpectedPath "" `
                             -FailureReason "La carpeta de actualizaciones detectada en Preflight ya no esta accesible o no contiene paquetes .msu/.cab"
-                        Write-Warn -Message "Slipstreaming de actualizaciones omitido." -Cause "Carpeta 'Updates' no resuelta o sin paquetes .msu/.cab" -Action "Descargue actualizaciones ejecutando scripts\Builder\Get-WindowsUpdates.ps1"
+                        Write-Warn -Message "Slipstreaming de actualizaciones omitido." -Cause "Carpeta 'Updates' no resuelta o sin paquetes .msu/.cab" -Action "Descargue actualizaciones ejecutando scripts\Builder\Get-RomanOSUpdates.ps1"
                     } else {
                         $packages = Get-ChildItem -Path $resolvedUpdatesDir -Include *.msu, *.cab -Recurse -ErrorAction SilentlyContinue
 
@@ -8060,279 +7578,31 @@ if ($wimFile) {
                                          -Status "SKIP" -Details "No disponibles para inyección offline"
                      }
 
-                      # Inyectar script de menú contextual canónico en WIM montado
-                      $ctxMenuSrc = Join-Path $ScriptsDir "Modules\Add-OptimizedContextMenus.ps1"
-                      if (Test-Path $ctxMenuSrc) {
-                          Copy-Item -Path $ctxMenuSrc -Destination (Join-Path $wimScriptsDir "Add-OptimizedContextMenus.ps1") -Force
-                          Write-OK "Inyectado en WIM índice ${wimIndex}: Add-OptimizedContextMenus.ps1"
-                      }
-
-                      # Inyectar suite de Drivers en WIM montado
-                      $driversSrcDir = Join-Path $ScriptsDir "Drivers"
-                      if (Test-Path $driversSrcDir) {
-                          $wimDriversDest = Join-Path $wimScriptsDir "Drivers"
-                          if (-not (Test-Path $wimDriversDest)) {
-                              New-Item -ItemType Directory -Path $wimDriversDest -Force | Out-Null
-                          }
-                          Copy-Item -Path "$driversSrcDir\*" -Destination $wimDriversDest -Recurse -Force
-                          Write-OK "Inyectado en WIM índice ${wimIndex}: Suite de Drivers (Clean, Backup, Critical)"
-                          Add-AuditRecord -Resource "Drivers Suite" -Target "WIM Idx $wimIndex" `
-                                          -Status "OK" -Details "Copiado a $wimDriversDest"
-                      }
-
-                      # Inyectar módulos complementarios (Navegadores, Migración, Updates) en WIM montado
-                      $wimModulesDest = Join-Path $wimScriptsDir "Modules"
-                      if (-not (Test-Path $wimModulesDest)) {
-                          New-Item -ItemType Directory -Path $wimModulesDest -Force | Out-Null
-                      }
-
-                      $browserSrc = Join-Path $ScriptsDir "Modules\Optimize-WebBrowsers.ps1"
-                      if (Test-Path $browserSrc) {
-                          Copy-Item -Path $browserSrc -Destination (Join-Path $wimScriptsDir "Optimize-WebBrowsers.ps1") -Force
-                          Copy-Item -Path $browserSrc -Destination (Join-Path $wimModulesDest "Optimize-WebBrowsers.ps1") -Force
-                          $browserCmd = Join-Path $ScriptsDir "Modules\Optimize-WebBrowsers.cmd"
-                          if (Test-Path $browserCmd) {
-                              Copy-Item -Path $browserCmd -Destination (Join-Path $wimScriptsDir "Optimize-WebBrowsers.cmd") -Force
-                              Copy-Item -Path $browserCmd -Destination (Join-Path $wimModulesDest "Optimize-WebBrowsers.cmd") -Force
-                          }
-                          Write-OK "Inyectado en WIM índice ${wimIndex}: Optimize-WebBrowsers.ps1"
-                      }
-
-                      $userMigSrc = Join-Path $ScriptsDir "Modules\Migrar-Usuario-W11.ps1"
-                      if (Test-Path $userMigSrc) {
-                          Copy-Item -Path $userMigSrc -Destination (Join-Path $wimScriptsDir "Migrar-Usuario-W11.ps1") -Force
-                          Copy-Item -Path $userMigSrc -Destination (Join-Path $wimModulesDest "Migrar-Usuario-W11.ps1") -Force
-                          $userMigCmd = Join-Path $ScriptsDir "Modules\Migrar-Usuario-W11.cmd"
-                          if (Test-Path $userMigCmd) {
-                              Copy-Item -Path $userMigCmd -Destination (Join-Path $wimScriptsDir "Migrar-Usuario-W11.cmd") -Force
-                              Copy-Item -Path $userMigCmd -Destination (Join-Path $wimModulesDest "Migrar-Usuario-W11.cmd") -Force
-                          }
-                          Write-OK "Inyectado en WIM índice ${wimIndex}: Migrar-Usuario-W11.ps1"
-                      }
-
-                      $updatesSrc = Join-Path $ScriptsDir "Builder\Get-WindowsUpdates.ps1"
-                      if (Test-Path $updatesSrc) {
-                          Copy-Item -Path $updatesSrc -Destination (Join-Path $wimScriptsDir "Get-WindowsUpdates.ps1") -Force
-                          Copy-Item -Path $updatesSrc -Destination (Join-Path $wimModulesDest "Get-WindowsUpdates.ps1") -Force
-                          $updatesCmd = Join-Path $ScriptsDir "Builder\Get-WindowsUpdates.cmd"
-                          if (Test-Path $updatesCmd) {
-                              Copy-Item -Path $updatesCmd -Destination (Join-Path $wimScriptsDir "Get-WindowsUpdates.cmd") -Force
-                              Copy-Item -Path $updatesCmd -Destination (Join-Path $wimModulesDest "Get-WindowsUpdates.cmd") -Force
-                          }
-                          Write-OK "Inyectado en WIM índice ${wimIndex}: Get-WindowsUpdates.ps1"
-                      }
-
-                      $auditFootprintSrc = Join-Path $ScriptsDir "Modules\Audit-FreshInstallFootprint.ps1"
-                      if (Test-Path $auditFootprintSrc) {
-                          Copy-Item -Path $auditFootprintSrc -Destination (Join-Path $wimScriptsDir "Audit-FreshInstallFootprint.ps1") -Force
-                          Copy-Item -Path $auditFootprintSrc -Destination (Join-Path $wimModulesDest "Audit-FreshInstallFootprint.ps1") -Force
-                          Write-OK "Inyectado en WIM índice ${wimIndex}: Audit-FreshInstallFootprint.ps1"
-                      }
-
-                      $memTrimSrc = Join-Path $ScriptsDir "Modules\Optimize-ProcessMemory.ps1"
-                      $memTrimCmdSrc = Join-Path $ScriptsDir "Modules\Optimize-ProcessMemory.cmd"
-                      if (Test-Path $memTrimSrc) {
-                          Copy-Item -Path $memTrimSrc -Destination (Join-Path $wimScriptsDir "Optimize-ProcessMemory.ps1") -Force
-                          Copy-Item -Path $memTrimSrc -Destination (Join-Path $wimModulesDest "Optimize-ProcessMemory.ps1") -Force
-                          if (Test-Path $memTrimCmdSrc) {
-                              Copy-Item -Path $memTrimCmdSrc -Destination (Join-Path $wimScriptsDir "Optimize-ProcessMemory.cmd") -Force
-                              Copy-Item -Path $memTrimCmdSrc -Destination (Join-Path $wimModulesDest "Optimize-ProcessMemory.cmd") -Force
-                          }
-                          Write-OK "Inyectado en WIM índice ${wimIndex}: Optimize-ProcessMemory.ps1 y .cmd"
-                      }
-
-                      $auditSysSrc = Join-Path $ScriptsDir "Modules\Audit-SystemOptimization.ps1"
-                      if (Test-Path $auditSysSrc) {
-                          Copy-Item -Path $auditSysSrc -Destination (Join-Path $wimScriptsDir "Audit-SystemOptimization.ps1") -Force
-                          Copy-Item -Path $auditSysSrc -Destination (Join-Path $wimModulesDest "Audit-SystemOptimization.ps1") -Force
-                          Write-OK "Inyectado en WIM índice ${wimIndex}: Audit-SystemOptimization.ps1"
-                          Add-AuditRecord -Resource "Audit-SystemOptimization" -Target "WIM Idx $wimIndex" -Status "OK" -Details "Inyectado en Scripts y Modules"
-                      }
-
-                      $gameDevSwitchSrc = Join-Path $ScriptsDir "Modules\Switch-GameDevMode.ps1"
-                      $gameDevSwitchCmdSrc = Join-Path $ScriptsDir "Modules\Switch-GameDevMode.cmd"
-                      if (Test-Path $gameDevSwitchSrc) {
-                          Copy-Item -Path $gameDevSwitchSrc -Destination (Join-Path $wimScriptsDir "Switch-GameDevMode.ps1") -Force
-                          Copy-Item -Path $gameDevSwitchSrc -Destination (Join-Path $wimModulesDest "Switch-GameDevMode.ps1") -Force
-                          if (Test-Path $gameDevSwitchCmdSrc) {
-                              Copy-Item -Path $gameDevSwitchCmdSrc -Destination (Join-Path $wimScriptsDir "Switch-GameDevMode.cmd") -Force
-                              Copy-Item -Path $gameDevSwitchCmdSrc -Destination (Join-Path $wimModulesDest "Switch-GameDevMode.cmd") -Force
-                          }
-                          Write-OK "Inyectado en WIM índice ${wimIndex}: Switch-GameDevMode.ps1 y .cmd"
-                          Add-AuditRecord -Resource "Switch-GameDevMode" -Target "WIM Idx $wimIndex" -Status "OK" -Details "Inyectado en Scripts y Modules"
-                      }
-
-                      $snapshotEngineSrc    = Join-Path $ScriptsDir "Modules\Manage-SystemSnapshots.ps1"
-                      $snapshotEngineCmdSrc = Join-Path $ScriptsDir "Modules\Manage-SystemSnapshots.cmd"
-                      if (Test-Path $snapshotEngineSrc) {
-                          Copy-Item -Path $snapshotEngineSrc -Destination (Join-Path $wimScriptsDir "Manage-SystemSnapshots.ps1") -Force
-                          Copy-Item -Path $snapshotEngineSrc -Destination (Join-Path $wimModulesDest "Manage-SystemSnapshots.ps1") -Force
-                          if (Test-Path $snapshotEngineCmdSrc) {
-                              Copy-Item -Path $snapshotEngineCmdSrc -Destination (Join-Path $wimScriptsDir "Manage-SystemSnapshots.cmd") -Force
-                              Copy-Item -Path $snapshotEngineCmdSrc -Destination (Join-Path $wimModulesDest "Manage-SystemSnapshots.cmd") -Force
-                          }
-                          Write-OK "Inyectado en WIM índice ${wimIndex}: Manage-SystemSnapshots.ps1 y .cmd"
-                          Add-AuditRecord -Resource "Manage-SystemSnapshots" -Target "WIM Idx $wimIndex" -Status "OK" -Details "Inyectado en Scripts y Modules"
-                      }
-
-                      $appProfilesSrc    = Join-Path $ScriptsDir "Modules\Deploy-AppProfiles.ps1"
-                      $appProfilesCmdSrc = Join-Path $ScriptsDir "Modules\Deploy-AppProfiles.cmd"
-                      if (Test-Path $appProfilesSrc) {
-                          Copy-Item -Path $appProfilesSrc -Destination (Join-Path $wimScriptsDir "Deploy-AppProfiles.ps1") -Force
-                          Copy-Item -Path $appProfilesSrc -Destination (Join-Path $wimModulesDest "Deploy-AppProfiles.ps1") -Force
-                          if (Test-Path $appProfilesCmdSrc) {
-                              Copy-Item -Path $appProfilesCmdSrc -Destination (Join-Path $wimScriptsDir "Deploy-AppProfiles.cmd") -Force
-                              Copy-Item -Path $appProfilesCmdSrc -Destination (Join-Path $wimModulesDest "Deploy-AppProfiles.cmd") -Force
-                          }
-                          Write-OK "Inyectado en WIM índice ${wimIndex}: Deploy-AppProfiles.ps1 y .cmd"
-                          Add-AuditRecord -Resource "Deploy-AppProfiles" -Target "WIM Idx $wimIndex" -Status "OK" -Details "Inyectado en Scripts y Modules"
-                      }
-
-                      $thermalEnergySrc    = Join-Path $ScriptsDir "Modules\Monitor-ThermalEnergy.ps1"
-                      $thermalEnergyCmdSrc = Join-Path $ScriptsDir "Modules\Monitor-ThermalEnergy.cmd"
-                      if (Test-Path $thermalEnergySrc) {
-                          Copy-Item -Path $thermalEnergySrc -Destination (Join-Path $wimScriptsDir "Monitor-ThermalEnergy.ps1") -Force
-                          Copy-Item -Path $thermalEnergySrc -Destination (Join-Path $wimModulesDest "Monitor-ThermalEnergy.ps1") -Force
-                          if (Test-Path $thermalEnergyCmdSrc) {
-                              Copy-Item -Path $thermalEnergyCmdSrc -Destination (Join-Path $wimScriptsDir "Monitor-ThermalEnergy.cmd") -Force
-                              Copy-Item -Path $thermalEnergyCmdSrc -Destination (Join-Path $wimModulesDest "Monitor-ThermalEnergy.cmd") -Force
-                          }
-                          Write-OK "Inyectado en WIM índice ${wimIndex}: Monitor-ThermalEnergy.ps1 y .cmd"
-                          Add-AuditRecord -Resource "Monitor-ThermalEnergy" -Target "WIM Idx $wimIndex" -Status "OK" -Details "Inyectado en Scripts y Modules"
-                      }
-
-                      $liveSandboxSrc    = Join-Path $ScriptsDir "Modules\Invoke-LiveSandbox.ps1"
-                      $liveSandboxCmdSrc = Join-Path $ScriptsDir "Modules\Invoke-LiveSandbox.cmd"
-                      if (Test-Path $liveSandboxSrc) {
-                          Copy-Item -Path $liveSandboxSrc -Destination (Join-Path $wimScriptsDir "Invoke-LiveSandbox.ps1") -Force
-                          Copy-Item -Path $liveSandboxSrc -Destination (Join-Path $wimModulesDest "Invoke-LiveSandbox.ps1") -Force
-                          if (Test-Path $liveSandboxCmdSrc) {
-                              Copy-Item -Path $liveSandboxCmdSrc -Destination (Join-Path $wimScriptsDir "Invoke-LiveSandbox.cmd") -Force
-                              Copy-Item -Path $liveSandboxCmdSrc -Destination (Join-Path $wimModulesDest "Invoke-LiveSandbox.cmd") -Force
-                          }
-                          Write-OK "Inyectado en WIM índice ${wimIndex}: Invoke-LiveSandbox.ps1 y .cmd"
-                          Add-AuditRecord -Resource "Invoke-LiveSandbox" -Target "WIM Idx $wimIndex" -Status "OK" -Details "Inyectado en Scripts y Modules"
-                      }
-
-                      $watchdogSrc    = Join-Path $ScriptsDir "Modules\Watchdog-ServiceDrift.ps1"
-                      $watchdogCmdSrc = Join-Path $ScriptsDir "Modules\Watchdog-ServiceDrift.cmd"
-                      if (Test-Path $watchdogSrc) {
-                          Copy-Item -Path $watchdogSrc -Destination (Join-Path $wimScriptsDir "Watchdog-ServiceDrift.ps1") -Force
-                          Copy-Item -Path $watchdogSrc -Destination (Join-Path $wimModulesDest "Watchdog-ServiceDrift.ps1") -Force
-                          if (Test-Path $watchdogCmdSrc) {
-                              Copy-Item -Path $watchdogCmdSrc -Destination (Join-Path $wimScriptsDir "Watchdog-ServiceDrift.cmd") -Force
-                              Copy-Item -Path $watchdogCmdSrc -Destination (Join-Path $wimModulesDest "Watchdog-ServiceDrift.cmd") -Force
-                          }
-                          Write-OK "Inyectado en WIM índice ${wimIndex}: Watchdog-ServiceDrift.ps1 y .cmd"
-                          Add-AuditRecord -Resource "Watchdog-ServiceDrift" -Target "WIM Idx $wimIndex" -Status "OK" -Details "Inyectado en Scripts y Modules"
-                      }
-
-                      $affinitySrc    = Join-Path $ScriptsDir "Modules\Optimize-InterruptAffinity.ps1"
-                      $affinityCmdSrc = Join-Path $ScriptsDir "Modules\Optimize-InterruptAffinity.cmd"
-                      if (Test-Path $affinitySrc) {
-                          Copy-Item -Path $affinitySrc -Destination (Join-Path $wimScriptsDir "Optimize-InterruptAffinity.ps1") -Force
-                          Copy-Item -Path $affinitySrc -Destination (Join-Path $wimModulesDest "Optimize-InterruptAffinity.ps1") -Force
-                          if (Test-Path $affinityCmdSrc) {
-                              Copy-Item -Path $affinityCmdSrc -Destination (Join-Path $wimScriptsDir "Optimize-InterruptAffinity.cmd") -Force
-                              Copy-Item -Path $affinityCmdSrc -Destination (Join-Path $wimModulesDest "Optimize-InterruptAffinity.cmd") -Force
-                          }
-                          Write-OK "Inyectado en WIM índice ${wimIndex}: Optimize-InterruptAffinity.ps1 y .cmd"
-                          Add-AuditRecord -Resource "Optimize-InterruptAffinity" -Target "WIM Idx $wimIndex" -Status "OK" -Details "Inyectado en Scripts y Modules"
-                      }
-
-                      $startupEcoSrc    = Join-Path $ScriptsDir "Modules\Optimize-StartupEcosystem.ps1"
-                      $startupEcoCmdSrc = Join-Path $ScriptsDir "Modules\Optimize-StartupEcosystem.cmd"
-                      if (Test-Path $startupEcoSrc) {
-                          Copy-Item -Path $startupEcoSrc -Destination (Join-Path $wimScriptsDir "Optimize-StartupEcosystem.ps1") -Force
-                          Copy-Item -Path $startupEcoSrc -Destination (Join-Path $wimModulesDest "Optimize-StartupEcosystem.ps1") -Force
-                          if (Test-Path $startupEcoCmdSrc) {
-                              Copy-Item -Path $startupEcoCmdSrc -Destination (Join-Path $wimScriptsDir "Optimize-StartupEcosystem.cmd") -Force
-                              Copy-Item -Path $startupEcoCmdSrc -Destination (Join-Path $wimModulesDest "Optimize-StartupEcosystem.cmd") -Force
-                          }
-                          Write-OK "Inyectado en WIM índice ${wimIndex}: Optimize-StartupEcosystem.ps1 y .cmd"
-                          Add-AuditRecord -Resource "Optimize-StartupEcosystem" -Target "WIM Idx $wimIndex" -Status "OK" -Details "Inyectado en Scripts y Modules"
-                      }
-
-                      $cpuSiliconSrc    = Join-Path $ScriptsDir "Modules\Optimize-CpuSilicon.ps1"
-                      $cpuSiliconCmdSrc = Join-Path $ScriptsDir "Modules\Optimize-CpuSilicon.cmd"
-                      if (Test-Path $cpuSiliconSrc) {
-                          Copy-Item -Path $cpuSiliconSrc -Destination (Join-Path $wimScriptsDir "Optimize-CpuSilicon.ps1") -Force
-                          Copy-Item -Path $cpuSiliconSrc -Destination (Join-Path $wimModulesDest "Optimize-CpuSilicon.ps1") -Force
-                          if (Test-Path $cpuSiliconCmdSrc) {
-                              Copy-Item -Path $cpuSiliconCmdSrc -Destination (Join-Path $wimScriptsDir "Optimize-CpuSilicon.cmd") -Force
-                              Copy-Item -Path $cpuSiliconCmdSrc -Destination (Join-Path $wimModulesDest "Optimize-CpuSilicon.cmd") -Force
-                          }
-                          Write-OK "Inyectado en WIM índice ${wimIndex}: Optimize-CpuSilicon.ps1 y .cmd"
-                          Add-AuditRecord -Resource "Optimize-CpuSilicon" -Target "WIM Idx $wimIndex" -Status "OK" -Details "Inyectado en Scripts y Modules"
-                      }
-
-                      $gamingAppsSrc    = Join-Path $ScriptsDir "Modules\Optimize-GamingAndApps.ps1"
-                      $gamingAppsCmdSrc = Join-Path $ScriptsDir "Modules\Optimize-GamingAndApps.cmd"
-                      if (Test-Path $gamingAppsSrc) {
-                          Copy-Item -Path $gamingAppsSrc -Destination (Join-Path $wimScriptsDir "Optimize-GamingAndApps.ps1") -Force
-                          Copy-Item -Path $gamingAppsSrc -Destination (Join-Path $wimModulesDest "Optimize-GamingAndApps.ps1") -Force
-                          if (Test-Path $gamingAppsCmdSrc) {
-                              Copy-Item -Path $gamingAppsCmdSrc -Destination (Join-Path $wimScriptsDir "Optimize-GamingAndApps.cmd") -Force
-                              Copy-Item -Path $gamingAppsCmdSrc -Destination (Join-Path $wimModulesDest "Optimize-GamingAndApps.cmd") -Force
-                          }
-                          Write-OK "Inyectado en WIM índice ${wimIndex}: Optimize-GamingAndApps.ps1 y .cmd"
-                          Add-AuditRecord -Resource "Optimize-GamingAndApps" -Target "WIM Idx $wimIndex" -Status "OK" -Details "Inyectado en Scripts y Modules"
-                      }
-
-                      $latencyTraceSrc    = Join-Path $ScriptsDir "Modules\Trace-SystemLatency.ps1"
-                      $latencyTraceCmdSrc = Join-Path $ScriptsDir "Modules\Trace-SystemLatency.cmd"
-                      if (Test-Path $latencyTraceSrc) {
-                          Copy-Item -Path $latencyTraceSrc -Destination (Join-Path $wimScriptsDir "Trace-SystemLatency.ps1") -Force
-                          Copy-Item -Path $latencyTraceSrc -Destination (Join-Path $wimModulesDest "Trace-SystemLatency.ps1") -Force
-                          if (Test-Path $latencyTraceCmdSrc) {
-                              Copy-Item -Path $latencyTraceCmdSrc -Destination (Join-Path $wimScriptsDir "Trace-SystemLatency.cmd") -Force
-                              Copy-Item -Path $latencyTraceCmdSrc -Destination (Join-Path $wimModulesDest "Trace-SystemLatency.cmd") -Force
-                          }
-                          Write-OK "Inyectado en WIM índice ${wimIndex}: Trace-SystemLatency.ps1 y .cmd"
-                          Add-AuditRecord -Resource "Trace-SystemLatency" -Target "WIM Idx $wimIndex" -Status "OK" -Details "Inyectado en Scripts y Modules"
-                      }
-
-                      $ccScriptSrc   = Join-Path $ScriptsDir "GUI\romanOS-ControlCenter.ps1"
-                      $ccCmdSrc      = Join-Path (Split-Path $ScriptsDir -Parent) "Lanzar-romanOS-ControlCenter.cmd"
-                      if (-not (Test-Path $ccCmdSrc)) {
-                          $ccCmdSrc  = Join-Path $ScriptsDir "GUI\romanOS-ControlCenter.cmd"
-                      }
-
-                      if (Test-Path $ccScriptSrc) {
-                          $wimGuiDir = Join-Path $wimScriptsDir "GUI"
-                          if (-not (Test-Path $wimGuiDir)) {
-                              New-Item -ItemType Directory -Path $wimGuiDir -Force | Out-Null
-                          }
-                          Copy-Item -Path $ccScriptSrc -Destination (Join-Path $wimGuiDir "romanOS-ControlCenter.ps1") -Force
-                          Copy-Item -Path $ccScriptSrc -Destination (Join-Path $wimScriptsDir "romanOS-ControlCenter.ps1") -Force
-                          Copy-Item -Path $ccScriptSrc -Destination (Join-Path $wimModulesDest "romanOS-ControlCenter.ps1") -Force
-
-                          if (Test-Path $ccCmdSrc) {
-                              Copy-Item -Path $ccCmdSrc -Destination (Join-Path $wimScriptsDir "Lanzar-romanOS-ControlCenter.cmd") -Force
-                          }
-                          Write-OK "Inyectado en WIM índice ${wimIndex}: romanOS Control Center (GUI y Lanzador CMD)"
-                          Add-AuditRecord -Resource "romanOS-ControlCenter" -Target "WIM Idx $wimIndex" -Status "OK" -Details "Inyectado en Scripts/GUI y Modules"
-                      }
-
-                      # Inyectar submódulos de la suite para soporte del Toolkit en WIM montado
-                      $suiteSubmodules = @(
-                          @{ Path = $debScriptCandidate; Name = [System.IO.Path]::GetFileName($debScriptCandidate) },
-                          @{ Path = $maintScriptCandidate; Name = [System.IO.Path]::GetFileName($maintScriptCandidate) },
-                          @{ Path = $netScriptCandidate; Name = [System.IO.Path]::GetFileName($netScriptCandidate) },
-                          @{ Path = $secScriptCandidate; Name = [System.IO.Path]::GetFileName($secScriptCandidate) },
-                          @{ Path = $toolkitCandidate; Name = [System.IO.Path]::GetFileName($toolkitCandidate) }
-                      )
-                      foreach ($subm in $suiteSubmodules) {
-                          if ($subm.Path -and (Test-Path $subm.Path)) {
-                              $wimSubmDest = Join-Path $wimScriptsDir $subm.Name
-                              if (-not (Test-Path $wimSubmDest)) {
-                                  Copy-Item -Path $subm.Path -Destination $wimSubmDest -Force
+                      # Inyectar payload canonico romanOS v4.0 (Core, Modules, App, locales, presets) en WIM montado
+                      $v4WimRepoRoot = Split-Path -Parent $ScriptsDir
+                      foreach ($wimFolderPair in @(
+                          @{ Src = (Join-Path $ScriptsDir 'Core');       Rel = 'Core' },
+                          @{ Src = (Join-Path $ScriptsDir 'Modules');    Rel = 'Modules' },
+                          @{ Src = (Join-Path $ScriptsDir 'App');        Rel = 'App' },
+                          @{ Src = (Join-Path $v4WimRepoRoot 'locales'); Rel = 'locales' },
+                          @{ Src = (Join-Path $v4WimRepoRoot 'presets'); Rel = 'presets' }
+                      )) {
+                          if (Test-Path -LiteralPath $wimFolderPair.Src) {
+                              $wimTargetSub = Join-Path $wimScriptsDir $wimFolderPair.Rel
+                              if (-not (Test-Path -LiteralPath $wimTargetSub)) {
+                                  New-Item -ItemType Directory -Path $wimTargetSub -Force | Out-Null
                               }
-                              $wimSubmModDest = Join-Path $wimModulesDest $subm.Name
-                              if (-not (Test-Path $wimSubmModDest)) {
-                                  Copy-Item -Path $subm.Path -Destination $wimSubmModDest -Force
-                              }
+                              Copy-Item -Path "$($wimFolderPair.Src)\*" -Destination $wimTargetSub -Recurse -Force
                           }
+                      }
+                      Write-OK "Inyectado en WIM índice ${wimIndex}: Payload romanOS v4.0 (Core, Modules, App, locales, presets)"
+                      Add-AuditRecord -Resource "romanOS v4.0 Suite" -Target "WIM Idx $wimIndex" -Status "OK" -Details "Inyectados Core, Modules, App, locales y presets"
+
+                      $wimCcCmdSrc = Join-Path $v4WimRepoRoot "Start-romanOS-ControlCenter.cmd"
+                      if (Test-Path -LiteralPath $wimCcCmdSrc) {
+                          Copy-Item -LiteralPath $wimCcCmdSrc -Destination (Join-Path $wimScriptsDir "Start-romanOS-ControlCenter.cmd") -Force
+                          Write-OK "Inyectado en WIM índice ${wimIndex}: Start-romanOS-ControlCenter.cmd"
+                          Add-AuditRecord -Resource "Start-romanOS-ControlCenter.cmd" -Target "WIM Idx $wimIndex" -Status "OK" -Details "Inyectado en Windows\Setup\Scripts"
                       }
 
                       if ($suiteTasksContent) {
@@ -8347,26 +7617,6 @@ if ($wimFile) {
                          Write-OK "Inyectado en WIM índice ${wimIndex}: $($script.DestName)"
                      }
 
-                     # Inyectar motores Core (Policy, Hardware, UI) en WIM montado
-                     $coreSrcDir = Join-Path $ScriptsDir "Core"
-                     if (Test-Path $coreSrcDir) {
-                         $wimCoreDest = Join-Path $wimScriptsDir "Core"
-                         if (-not (Test-Path $wimCoreDest)) {
-                             New-Item -ItemType Directory -Path $wimCoreDest -Force | Out-Null
-                         }
-                         Copy-Item -Path "$coreSrcDir\*" -Destination $wimCoreDest -Recurse -Force
-                         Write-OK "Inyectado en WIM índice ${wimIndex}: Motores Core (Policy, Hardware, UI)"
-                         Add-AuditRecord -Resource "Motores Core" -Target "WIM Idx $wimIndex" `
-                                         -Status "OK" -Details "Copiado a $wimCoreDest"
-                     }
-
-                     # Inyectar script de menú contextual canónico en WIM montado
-                     $ctxMenuSrc = Join-Path $ScriptsDir "Modules\Add-OptimizedContextMenus.ps1"
-                     if (Test-Path $ctxMenuSrc) {
-                         Copy-Item -Path $ctxMenuSrc -Destination (Join-Path $wimScriptsDir "Add-OptimizedContextMenus.ps1") -Force
-                         Write-OK "Inyectado en WIM índice ${wimIndex}: Add-OptimizedContextMenus.ps1"
-                     }
-
                      if ($setupCompleteContent) {
                          $setupCmdDest = Join-Path $wimScriptsDir "SetupComplete.cmd"
                          $setupCompleteContent | Out-File -FilePath $setupCmdDest -Encoding ASCII -Force
@@ -8379,13 +7629,6 @@ if ($wimFile) {
                                          -Status "WARN" -Details "No existe contenido de SetupComplete.cmd para inyectar"
                      }
 
-                     if ($physicalDiag) {
-                         Copy-Item -Path $physicalDiag -Destination (Join-Path $wimScriptsDir "PostInstall-Diagnostics.ps1") -Force
-                         Write-OK "Inyectado en WIM Ã­ndice ${wimIndex}: PostInstall-Diagnostics.ps1 (archivo fÃ­sico canÃ³nico)"
-                     } else {
-                         Write-Warn "No se encontrÃ³ archivo fÃ­sico PostInstall-Diagnostics.ps1 para inyectar en WIM Ã­ndice ${wimIndex}"
-                     }
-
                      if ($auditarLauncherContent) {
                          $auditarDest = Join-Path $wimScriptsDir "Auditar-Instalacion.cmd"
                          $auditarLauncherContent | Out-File -FilePath $auditarDest -Encoding ASCII -Force
@@ -8394,9 +7637,9 @@ if ($wimFile) {
                          $wimPublicDesktop = Join-Path $WimMountDir "Users\Public\Desktop"
                          if (Test-Path $wimPublicDesktop) {
                              Copy-Item -Path $auditarDest -Destination (Join-Path $wimPublicDesktop "Auditar-Instalacion.cmd") -Force
-                             $wimCCLauncher = Join-Path $wimScriptsDir "Lanzar-romanOS-ControlCenter.cmd"
+                             $wimCCLauncher = Join-Path $wimScriptsDir "Start-romanOS-ControlCenter.cmd"
                              if (Test-Path $wimCCLauncher) {
-                                 Copy-Item -Path $wimCCLauncher -Destination (Join-Path $wimPublicDesktop "Lanzar-romanOS-ControlCenter.cmd") -Force
+                                 Copy-Item -Path $wimCCLauncher -Destination (Join-Path $wimPublicDesktop "Start-romanOS-ControlCenter.cmd") -Force
                              }
                          }
                      }

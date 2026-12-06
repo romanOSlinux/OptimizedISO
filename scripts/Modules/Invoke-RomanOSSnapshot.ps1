@@ -31,7 +31,7 @@ param(
 )
 
 $ErrorActionPreference = 'Continue'
-if ($Unattended) { $Quiet = $true }
+# -Unattended suppresses interactive prompts only; -Quiet controls console output.
 $isSimulated = ($PSBoundParameters.ContainsKey('WhatIf') -or $WhatIfPreference)
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 
@@ -92,7 +92,7 @@ function New-RomanOSTransactionalSnapshot {
         [switch]$WithVSS
     )
 
-    $id = "SNAP_" + (Get-Date -Format 'yyyyMMdd_HHmmss')
+    $id = "SNAP-" + (Get-Date -Format 'yyyyMMdd_HHmmss')
     if (-not $SnapName) { $SnapName = $id }
     $snapDir = Join-Path $StoreDir $id
 

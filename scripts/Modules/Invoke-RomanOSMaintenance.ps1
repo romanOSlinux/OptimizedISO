@@ -21,6 +21,17 @@ param(
     [switch]$IncludeTrim,
     [switch]$IncludeShaders,
     [switch]$IncludePurgeWU,
+    [switch]$IncludeWinUpdate,
+    [switch]$IncludeDriverStore,
+    [switch]$IncludeCbsLogs,
+    [switch]$IncludeDeployment,
+    [switch]$IncludeTemp,
+    [switch]$IncludeWerDumps,
+    [switch]$IncludeAppxOrphans,
+    [switch]$IncludeCryptNet,
+    [switch]$IncludeBrowsers,
+    [switch]$IncludeRecycleBin,
+    [switch]$IncludeNgen,
     [switch]$ResetBase,
     [switch]$NoRestartServices,
     [switch]$Quiet,
@@ -30,7 +41,7 @@ param(
 )
 
 $ErrorActionPreference = 'Continue'
-if ($Unattended) { $Quiet = $true }
+# -Unattended suppresses interactive prompts only; -Quiet controls console output.
 $isSimulated = ($PSBoundParameters.ContainsKey('WhatIf') -or $WhatIfPreference)
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 
@@ -161,8 +172,20 @@ if ($MyInvocation.InvocationName -ne '.') {
     $wuPurged = $null
     $repairExecuted = $false
 
-    if ($Mode -in @('Express', 'Deep')) {
+    if ($Mode -in @('Express', 'Deep') -or $IncludeTemp -or $IncludeWerDumps -or $IncludeCbsLogs) {
         foreach ($d in $tempDirs) { $freedTotal += Clear-DirectorySafely -Path $d.Path -Label $d.Label }
+    }
+    if ($IncludeWinUpdate) { $IncludePurgeWU = $true }
+    if ($IncludeRecycleBin) {
+        if ($PSCmdlet.ShouldProcess('Recycle Bin', 'Clear-RecycleBin -Force')) {
+            try { Clear-RecycleBin -Force -ErrorAction Stop } catch { Write-Warning "[Maintenance] Recycle Bin warning: $($_.Exception.Message)" }
+        }
+    }
+    if ($IncludeNgen -and $isAdmin) {
+        $ngenExe = Join-Path $env:SystemRoot 'Microsoft.NET\Framework64\v4.0.30319\ngen.exe'
+        if ((Test-Path -LiteralPath $ngenExe) -and $PSCmdlet.ShouldProcess($ngenExe, 'Run ngen.exe executeQueuedItems')) {
+            & $ngenExe executeQueuedItems 2>&1 | Out-Null
+        }
     }
     if ($IncludeShaders) {
         foreach ($d in $shaderDirs) { $freedTotal += Clear-DirectorySafely -Path $d.Path -Label $d.Label }

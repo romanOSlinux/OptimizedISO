@@ -19,6 +19,7 @@ param(
     [ValidateRange(1, 60)]
     [int]$DurationSeconds = 3,
 
+    [switch]$DisableWakeTimers,
     [string]$ExportReport = '',
     [switch]$Quiet,
     [switch]$PassThru,
@@ -27,7 +28,7 @@ param(
 )
 
 $ErrorActionPreference = 'Continue'
-if ($Unattended) { $Quiet = $true }
+# -Unattended suppresses interactive prompts only; -Quiet controls console output.
 
 function Get-RomanOSDpcLatencySample {
     param([int]$Seconds = 3)
@@ -128,6 +129,14 @@ function Get-RomanOSThermalAndEnergySnapshot {
 }
 
 if ($MyInvocation.InvocationName -ne '.') {
+    if ($DisableWakeTimers) {
+        if ($PSCmdlet.ShouldProcess('Power Scheme Sleep SubGroup', 'Disable RTC Wake Timers (AC/DC)')) {
+            & powercfg /setacvalueindex scheme_current SUB_SLEEP RTCWAKE 0 2>&1 | Out-Null
+            & powercfg /setdcvalueindex scheme_current SUB_SLEEP RTCWAKE 0 2>&1 | Out-Null
+            & powercfg /setactive scheme_current 2>&1 | Out-Null
+            if (-not $Quiet) { Write-Host "  [OK] RTC Wake Timers disabled on AC and DC power." -ForegroundColor Green }
+        }
+    }
     $latency = if ($Mode -in @('All', 'Latency')) { Get-RomanOSDpcLatencySample -Seconds $DurationSeconds } else { $null }
     $thermal = if ($Mode -in @('All', 'Thermal', 'Energy', 'WakeTimers')) { Get-RomanOSThermalAndEnergySnapshot } else { $null }
 

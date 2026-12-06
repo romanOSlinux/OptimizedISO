@@ -26,7 +26,7 @@ param(
 )
 
 $ErrorActionPreference = 'Continue'
-if ($Unattended) { $Quiet = $true }
+# -Unattended suppresses interactive prompts only; -Quiet controls console output.
 $isSimulated = ($PSBoundParameters.ContainsKey('WhatIf') -or $WhatIfPreference)
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 
@@ -71,6 +71,97 @@ function Get-RomanOSNetworkAudit {
     }
 }
 
+function Test-RomanOSDnsLatency {
+    [CmdletBinding()]
+    param()
+
+    $profiles = if (Get-Command 'Get-RomanOSDnsProfiles' -ErrorAction SilentlyContinue) { @(Get-RomanOSDnsProfiles | ForEach-Object { $_ }) } else { @() }
+    $bench = [System.Collections.Generic.List[PSCustomObject]]::new()
+    foreach ($p in $profiles) {
+        $ip = if ($p.PrimaryIPv4) { $p.PrimaryIPv4 } elseif ($p.IPv4 -and $p.IPv4.Count -gt 0) { $p.IPv4[0] } else { continue }
+        $avgMs = -1
+        $lossPct = 100
+        try {
+            $pings = @(Test-Connection -ComputerName $ip -Count 2 -ErrorAction Stop)
+            if ($pings.Count -gt 0) {
+                $avgMs = [math]::Round((($pings | Measure-Object -Property ResponseTime -Average).Average), 1)
+                $lossPct = [math]::Round(((2 - $pings.Count) / 2.0) * 100, 0)
+            }
+        } catch {
+            $avgMs = -1
+            $lossPct = 100
+        }
+        $bench.Add([PSCustomObject]@{
+            Id          = $p.Id
+            Name        = $p.Name
+            PrimaryIPv4 = $ip
+            LatencyMs   = if ($avgMs -ge 0) { $avgMs } else { 9999 }
+            AverageMs   = $avgMs
+            PacketLoss  = $lossPct
+            Status      = if ($avgMs -ge 0) { 'Online' } else { 'Timeout' }
+            Recommended = $false
+        })
+    }
+    $sorted = @($bench | Sort-Object LatencyMs)
+    $best = $sorted | Where-Object { $_.AverageMs -ge 0 } | Select-Object -First 1
+    if ($best) { $best.Recommended = $true }
+    return $sorted
+}
+
+function Set-RomanOSDnsServer {
+    [CmdletBinding(SupportsShouldProcess = $true)]
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$ProfileId,
+        [string]$InterfaceAlias = '',
+        [switch]$EnableDoH,
+        [switch]$Quiet
+    )
+
+    $adapters = if ($InterfaceAlias) {
+        @(Get-NetAdapter -Name $InterfaceAlias -ErrorAction SilentlyContinue)
+    } else {
+        @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' })
+    }
+    if ($adapters.Count -eq 0) {
+        $adapters = @(Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' } | Select-Object -First 1)
+    }
+
+    $configured = 0
+    if ($ProfileId -ieq 'DHCP') {
+        foreach ($nic in $adapters) {
+            if ($PSCmdlet.ShouldProcess($nic.Name, 'Reset DNS servers to DHCP automatic')) {
+                Set-DnsClientServerAddress -InterfaceIndex $nic.ifIndex -ResetServerAddresses -ErrorAction Stop
+                $configured++
+            }
+        }
+        Clear-DnsClientCache -ErrorAction SilentlyContinue
+        return ($configured -gt 0)
+    }
+
+    $profile = if (Get-Command 'Get-RomanOSDnsProfileById' -ErrorAction SilentlyContinue) { Get-RomanOSDnsProfileById -Id $ProfileId } else { $null }
+    if (-not $profile) { throw "DNS profile '$ProfileId' not found in RomanOS.Policy.ps1 SSOT." }
+    $servers = if ($profile.IPv4) { @($profile.IPv4) } else { @($profile.PrimaryIPv4, $profile.SecondaryIPv4) | Where-Object { $_ } }
+
+    foreach ($nic in $adapters) {
+        if ($PSCmdlet.ShouldProcess($nic.Name, "Set DNS to $($profile.Name) ($($servers -join ', '))")) {
+            Set-DnsClientServerAddress -InterfaceIndex $nic.ifIndex -ServerAddresses $servers -ErrorAction Stop
+            if ($EnableDoH -and $profile.DoHTemplate -and (Get-Command 'Add-DnsClientDohServerAddress' -ErrorAction SilentlyContinue)) {
+                foreach ($ip in $servers) {
+                    try {
+                        Add-DnsClientDohServerAddress -ServerAddress $ip -DohTemplate $profile.DoHTemplate -AllowFallbackToUdp $true -AutoUpgrade $true -ErrorAction SilentlyContinue | Out-Null
+                    } catch {
+                        Write-Warning "[SetDNS] DoH registration warning for ${ip}: $($_.Exception.Message)"
+                    }
+                }
+            }
+            $configured++
+        }
+    }
+    Clear-DnsClientCache -ErrorAction SilentlyContinue
+    return ($configured -gt 0)
+}
+
 if ($MyInvocation.InvocationName -ne '.') {
     switch ($Action) {
         'Audit' {
@@ -98,24 +189,13 @@ if ($MyInvocation.InvocationName -ne '.') {
         }
 
         'TestDNS' {
-            $profiles = if (Get-Command 'Get-RomanOSDnsProfiles' -ErrorAction SilentlyContinue) { @(Get-RomanOSDnsProfiles) } else { @() }
-            $bench = [System.Collections.Generic.List[PSCustomObject]]::new()
-            foreach ($p in $profiles) {
-                $ip = if ($p.IPv4 -and $p.IPv4.Count -gt 0) { $p.IPv4[0] } else { continue }
-                $ms = 9999
-                try {
-                    $ping = Test-Connection -ComputerName $ip -Count 2 -ErrorAction Stop
-                    $avg = ($ping | Measure-Object -Property ResponseTime -Average).Average
-                    if ($null -ne $avg) { $ms = [math]::Round($avg, 1) }
-                } catch {
-                    $ms = 9999
-                }
-                $bench.Add([PSCustomObject]@{ Id = $p.Id; Name = $p.Name; PrimaryIPv4 = $ip; LatencyMs = $ms })
-            }
-            $sorted = @($bench | Sort-Object LatencyMs)
+            $sorted = Test-RomanOSDnsLatency
             if (-not $Quiet) {
                 Write-Host "=== romanOS DNS LATENCY BENCHMARK ===" -ForegroundColor Cyan
-                foreach ($b in $sorted) { Write-Host ("  {0,-16} ({1,-15}) : {2} ms" -f $b.Id, $b.PrimaryIPv4, $b.LatencyMs) -ForegroundColor White }
+                foreach ($b in $sorted) {
+                    $tag = if ($b.Recommended) { ' [FASTEST]' } else { '' }
+                    Write-Host ("  {0,-16} ({1,-15}) : {2} ms ({3}){4}" -f $b.Id, $b.PrimaryIPv4, $b.AverageMs, $b.Status, $tag) -ForegroundColor $(if ($b.Recommended) { 'Green' } else { 'White' })
+                }
             }
             if ($PassThru) { return $sorted }
             return
@@ -127,32 +207,9 @@ if ($MyInvocation.InvocationName -ne '.') {
                 if ($PassThru) { return [PSCustomObject]@{ Success = $false; Error = 'ElevationRequired' } }
                 exit 1
             }
-            $profile = if (Get-Command 'Get-RomanOSDnsProfileById' -ErrorAction SilentlyContinue) { Get-RomanOSDnsProfileById -Id $DnsProvider } else { $null }
-            if (-not $profile) { throw "DNS profile '$DnsProvider' not found in RomanOS.Policy.ps1 SSOT." }
-
-            $adapters = if ($InterfaceAlias) {
-                @(Get-NetAdapter -Name $InterfaceAlias -ErrorAction SilentlyContinue)
-            } else {
-                @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' })
-            }
-            $configured = 0
-            foreach ($nic in $adapters) {
-                if ($PSCmdlet.ShouldProcess($nic.Name, "Set DNS to $($profile.Name) ($($profile.IPv4 -join ', '))")) {
-                    Set-DnsClientServerAddress -InterfaceIndex $nic.ifIndex -ServerAddresses $profile.IPv4 -ErrorAction Stop
-                    if ($EnableDoH -and $profile.DoHTemplate -and (Get-Command 'Add-DnsClientDohServerAddress' -ErrorAction SilentlyContinue)) {
-                        foreach ($ip in $profile.IPv4) {
-                            try {
-                                Add-DnsClientDohServerAddress -ServerAddress $ip -DohTemplate $profile.DoHTemplate -AllowFallbackToUdp $true -AutoUpgrade $true -ErrorAction SilentlyContinue | Out-Null
-                            } catch {
-                                Write-Warning "[SetDNS] DoH registration warning for ${ip}: $($_.Exception.Message)"
-                            }
-                        }
-                    }
-                    $configured++
-                }
-            }
-            if (-not $Quiet) { Write-Host "  [OK] DNS '$($profile.Name)' configured on $configured active adapter(s)." -ForegroundColor Green }
-            if ($PassThru) { return [PSCustomObject]@{ Success = $true; Provider = $profile.Id; AdaptersConfigured = $configured } }
+            $ok = Set-RomanOSDnsServer -ProfileId $DnsProvider -InterfaceAlias $InterfaceAlias -EnableDoH:$EnableDoH -Quiet:$Quiet
+            if (-not $Quiet) { Write-Host "  [OK] DNS '$DnsProvider' configured (Success=$ok)." -ForegroundColor Green }
+            if ($PassThru) { return [PSCustomObject]@{ Success = $ok; Provider = $DnsProvider } }
             return
         }
 
