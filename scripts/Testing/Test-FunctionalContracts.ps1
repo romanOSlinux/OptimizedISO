@@ -332,16 +332,18 @@ Write-ContractHeader "CTR-09" "Conmutador Game/Dev" "Ejecución Resiliente con -
 
 if (Test-Path $switchScript) {
     $gameRun = & $switchScript -Mode Game -Profile Light -SkipElevation -Unattended -PassThru -Quiet
-    Assert-Contract "Assert: Switch-GameDevMode ejecuta Modo Juego con -SkipElevation sin abortar" {
-        return ($gameRun -ne $null -and $gameRun.Profile -eq "Light" -and $gameRun.Mode -eq "Game")
-    } -ExpectedState "Profile = Light y Mode = Game" -DetailMessage "Modo: $($gameRun.Mode) | RAM Reclamada: $($gameRun.PmemReclaimedMB) MB"
+    Assert-Contract "Assert: Switch-GameDevMode ejecuta Modo Juego con -SkipElevation sin abortar e integra poda de RAM" {
+        return ($gameRun -ne $null -and $gameRun.Profile -eq "Light" -and $gameRun.Mode -eq "Game" -and $null -ne $gameRun.TrimmedMemoryMB)
+    } -ExpectedState "Profile = Light, Mode = Game y TrimmedMemoryMB presente" -DetailMessage "Modo: $($gameRun.Mode) | RAM Podada (Shell): $($gameRun.TrimmedMemoryMB) MB"
 
     $switchRaw = [System.IO.File]::ReadAllText($switchScript, [System.Text.Encoding]::UTF8)
-    Assert-Contract "Assert: Switch-GameDevMode utiliza GUIDs oficiales CPMINCORES/CPMAXCORES y no bloquea nvagent en InviolableComponents" {
+    Assert-Contract "Assert: Switch-GameDevMode utiliza GUIDs oficiales CPMINCORES/CPMAXCORES, restaura CPMINCORES=10 en Modo Normal y no bloquea nvagent" {
         $hasValidGuids = ($switchRaw -match '0cc5b647-c1df-4637-891a-dec35c318583') -and ($switchRaw -match 'ea062031-0e34-4ff1-9b6d-eb1059334028') -and ($switchRaw -notmatch '0cc0ba11-302a-4307-ac84-2916ced570f4')
+        $restoresCorePark = ($switchRaw -match '0cc5b647-c1df-4637-891a-dec35c318583 10')
+        $delegatesTrim = ($switchRaw -match 'Optimize-ProcessMemory\.ps1')
         $noNvagentConflict = ($switchRaw -notmatch "'nvagent',\s*'NvContainerLocalSystem'")
-        return ($hasValidGuids -and $noNvagentConflict)
-    } -ExpectedState "GUIDs CPMINCORES/CPMAXCORES oficiales y nvagent fuera de lista blanca NVIDIA"
+        return ($hasValidGuids -and $restoresCorePark -and $delegatesTrim -and $noNvagentConflict)
+    } -ExpectedState "GUIDs oficiales, restauracion CPMINCORES=10, delegacion a Optimize-ProcessMemory y nvagent libre"
 }
 
 

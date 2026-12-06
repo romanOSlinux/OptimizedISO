@@ -479,8 +479,8 @@ if ($Mode -eq "Game") {
         Write-Info "Politica de Cero Cierre Forzado: Todas tus ventanas y navegadores permanecen abiertos."
     }
     
-    # 5. Calibracion de la Arquitectura de Memoria RAM Fisica (UMA DDR5)
-    if (-not $Quiet) { Write-StepHeader -StepNumber 5 -TotalSteps 7 -Message "Calibrando arquitectura de memoria RAM fisica y proteccion de VRAM..." }
+    # 5. Calibracion de la Arquitectura de Memoria RAM Fisica y Poda Segura de Shell en Reposo
+    if (-not $Quiet) { Write-StepHeader -StepNumber 5 -TotalSteps 7 -Message "Calibrando memoria RAM fisica y podando huella en reposo (SearchHost / WebView2)..." }
     try {
         $memKey = "HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management"
         if (-not (Test-Path $memKey)) { New-Item -Path $memKey -Force -ErrorAction SilentlyContinue | Out-Null }
@@ -488,14 +488,45 @@ if ($Mode -eq "Game") {
         # LargeSystemCache = 0: Evita que el cache de archivos asfixie la VRAM de la APU
         Set-ItemProperty -Path $memKey -Name "LargeSystemCache" -Value 0 -Type DWord -Force -ErrorAction SilentlyContinue
         
-        # DisablePagingExecutive = 1: Mantiene kernel NT y drivers fijados en RAM fisica
+        # DisablePagingExecutive = 1: Mantiene kernel NT y drivers fijados en RAM fisica (efectivo al arranque)
         Set-ItemProperty -Path $memKey -Name "DisablePagingExecutive" -Value 1 -Type DWord -Force -ErrorAction SilentlyContinue
         
         if (-not $Quiet) {
-            Write-OK "Memoria calibrada: LargeSystemCache = 0 (VRAM protegida) | DisablePagingExecutive = 1 (Zero kernel page faults)"
+            Write-OK "Memoria calibrada: LargeSystemCache = 0 (VRAM protegida) | DisablePagingExecutive = 1 (kernel en RAM fisica; aplica tras reinicio si estaba en 0)"
         }
     } catch {
         if (-not $Quiet) { Write-Warn "No se pudieron ajustar parametros de Memory Management: $($_.Exception.Message)" }
+    }
+
+    # Poda quirurgica integrada de Working Set en procesos de shell suspendidos (SearchHost / WebView2 / StartMenu)
+    $trimmedMemoryMB = 0.0
+    $memTrimCandidates = @(
+        (Join-Path $PSScriptRoot "Optimize-ProcessMemory.ps1"),
+        (Join-Path (Split-Path $PSScriptRoot -Parent) "Modules\Optimize-ProcessMemory.ps1"),
+        "$env:WINDIR\Setup\Scripts\Modules\Optimize-ProcessMemory.ps1",
+        "$env:WINDIR\Setup\Scripts\Optimize-ProcessMemory.ps1"
+    )
+    $memTrimScript = $null
+    foreach ($cand in $memTrimCandidates) {
+        if ($cand -and (Test-Path $cand)) { $memTrimScript = $cand; break }
+    }
+    if ($memTrimScript) {
+        if ($PSCmdlet.ShouldProcess("Procesos de Shell en Reposo (SearchHost/WebView2/StartMenu)", "Ejecutar poda segura de RAM (Optimize-ProcessMemory.ps1)")) {
+            try {
+                $trimResults = & $memTrimScript -SkipElevation -Unattended -Quiet -PassThru
+                if ($trimResults) {
+                    $sumSaved = ($trimResults | Measure-Object -Property ReclaimedMB -Sum -ErrorAction SilentlyContinue).Sum
+                    if ($null -ne $sumSaved) { $trimmedMemoryMB = [math]::Round([double]$sumSaved, 2) }
+                }
+                if (-not $Quiet) {
+                    Write-OK ("Poda segura de RAM en reposo completada: {0} MB recuperados de SearchHost/WebView2/StartMenu (apps de usuario intactas)." -f $trimmedMemoryMB)
+                }
+            } catch {
+                if (-not $Quiet) { Write-Warn "No se pudo ejecutar Optimize-ProcessMemory.ps1: $($_.Exception.Message)" }
+            }
+        }
+    } else {
+        if (-not $Quiet) { Write-Info "Optimize-ProcessMemory.ps1 no localizado en esta ruta; omitiendo poda integrada de shell." }
     }
     
     # Comprobacion de estres de memoria libre
@@ -538,7 +569,7 @@ if ($Mode -eq "Game") {
         }
         
         if (-not $Quiet) {
-            Write-OK "Kernel calibrado: SystemResponsiveness = 10 (90% CPU a juegos) | NetworkThrottling = OFF | TimerRequests = 1"
+            Write-OK "Kernel calibrado: SystemResponsiveness = 10 (90% CPU a juegos) | NetworkThrottling = OFF | GlobalTimerResolutionRequests = 1 (efecto global al arranque)"
         }
     } catch {
         if (-not $Quiet) { Write-Warn "No se pudieron ajustar las claves de SystemProfile: $($_.Exception.Message)" }
@@ -595,6 +626,9 @@ if ($Mode -eq "Game") {
             "Pool optimo para Juegos y Sistema"
         }
         Write-Host ("  RAM Libre Actual    : {0,5} GB ({1})" -f $finalMem.FreeGB, $finalPoolLabel) -ForegroundColor Yellow
+        if ($trimmedMemoryMB -gt 0) {
+            Write-Host ("  RAM Podada (Shell)  : -{0} MB liberados de SearchHost / WebView2 / StartMenu" -f $trimmedMemoryMB) -ForegroundColor Green
+        }
         Write-Host "  Latencia DPC de Red : Optimizada (vmswitch.sys desactivado / <500 us)" -ForegroundColor Cyan
         Write-Host "  Planificador Kernel : MMCSS SystemResponsiveness = 10 | GPU Priority = 8" -ForegroundColor Green
         Write-Host "  Memoria Real        : LargeSystemCache = 0 | DisablePagingExecutive = 1" -ForegroundColor Cyan
@@ -618,6 +652,7 @@ if ($Mode -eq "Game") {
             Profile         = $Profile
             InitialFreeGB   = $initialMem.FreeGB
             FinalFreeGB     = $finalMem.FreeGB
+            TrimmedMemoryMB = $trimmedMemoryMB
             StoppedHyperV   = $stoppedHv
             StoppedBackgrnd = $stoppedBg
             LargeSystemCache= 0
@@ -734,13 +769,16 @@ if ($Mode -in @('Normal', 'Restore', 'Dev')) {
         & powercfg /setacvalueindex scheme_current SUB_PROCESSOR PROCTHROTTLEMIN 5 2>&1 | Out-Null
         & powercfg /setacvalueindex scheme_current SUB_PROCESSOR PROCTHROTTLEMAX 100 2>&1 | Out-Null
         & powercfg /setacvalueindex scheme_current SUB_PROCESSOR 36687f9e-e3a5-4dbf-b1dc-15eb381c6863 33 2>&1 | Out-Null
+        # Restaurar Core Parking estandar de Windows (CPMINCORES=10%, CPMAXCORES=100%) para simetria energetica
+        & powercfg /setacvalueindex scheme_current 54533251-82be-4824-96c1-47b60b740d00 0cc5b647-c1df-4637-891a-dec35c318583 10 2>&1 | Out-Null
+        & powercfg /setacvalueindex scheme_current 54533251-82be-4824-96c1-47b60b740d00 ea062031-0e34-4ff1-9b6d-eb1059334028 100 2>&1 | Out-Null
         & powercfg /setactive scheme_current 2>&1 | Out-Null
         
         $pKey = "HKLM:\SYSTEM\CurrentControlSet\Control\PriorityControl"
         if (Test-Path $pKey) {
             Set-ItemProperty -Path $pKey -Name "Win32PrioritySeparation" -Value 2 -Type DWord -Force -ErrorAction SilentlyContinue
         }
-        if (-not $Quiet) { Write-OK "Gobernador de energia y scheduler restaurados al estandar oficial de Windows (Plan Equilibrado, EPP=33, Win32Priority=2)." }
+        if (-not $Quiet) { Write-OK "Gobernador de energia y scheduler restaurados al estandar oficial de Windows (Plan Equilibrado, EPP=33, CoreParking=10%, Win32Priority=2)." }
     } catch {
         if (-not $Quiet) { Write-Warn "No se pudo restaurar gobernador de energia: $($_.Exception.Message)" }
     }

@@ -1,3 +1,16 @@
+## [2026-12-06T13:51:00-03:00] Consolidación de Modo Juego: Poda de RAM Integrada (~602 MB), Eliminación de Botón Redundante, Simetría Core Parking y Fast-Path Sin Snapshot VSS Lento
+
+- **Archivos Modificados:** `scripts/Modules/Switch-GameDevMode.ps1`, `scripts/GUI/romanOS-ControlCenter.ps1`, `scripts/Testing/Test-OptimizedISO-v2.ps1`, `scripts/Testing/Test-FunctionalContracts.ps1`, `MEMORY.md`.
+- **Hitos Logrados y Verificados en Vivo:**
+  1. **Poda de RAM Integrada en `Switch-GameDevMode.ps1 -Mode Game`:** Delega automáticamente en `Optimize-ProcessMemory.ps1 -SkipElevation -Unattended -Quiet -PassThru` dentro del paso `[5/7]` (expone `TrimmedMemoryMB`). Medido en vivo: **`-602.11 MB` recuperados** de `SearchHost`/`WebView2`/`StartMenuExperienceHost` en **`4.6s`** sin cerrar ninguna ventana del usuario.
+  2. **Eliminación de Botón Redundante en Control Center (`btnQuickTrim`):** Retirado el botón suelto `Podar RAM (EmptyWorkingSet)` del Dashboard en `romanOS-ControlCenter.ps1` y actualizada la tarjeta `MODO JUEGO (ADAPTATIVO)` reflejando la poda integrada.
+  3. **Corrección del Bug de Snapshot VSS de 19s en `romanOS-ControlCenter.ps1:1610`:** La regex `Optimize|...` coincidía con el nombre de carpeta `OptimizedISO` y disparaba un snapshot VSS de 19 segundos antes de `Switch-GameDevMode.ps1` (que ya guarda su propia instantánea `romanOS_GameState.json`). Ajustada a `Optimize-|Apply|Set-|Clean-|Toggle-|Install|Purge|Debloat` y excluido explícitamente `Switch-GameDevMode`.
+  4. **Simetría Energética en `-Mode Normal` y Transparencia Kernel:** Añadida restauración explícita de `CPMINCORES (0cc5b647-...) = 10%` y `CPMAXCORES (ea062031-...) = 100%` al restaurar Modo Normal, y aclarado en consola que `DisablePagingExecutive` y `GlobalTimerResolutionRequests` aplican al arranque del kernel.
+  5. **Certificación Integral (`ExitCode = 0`):** `Test-PreFlightEnvironment.ps1` (`100% PASS`, `98 PS1` + `77 CMD`), `Invoke-RomanOSHarness.ps1` (`14/14`), `Test-FunctionalContracts.ps1` (`119/119`), `Test-OptimizedISO-v2.ps1` (`655/655`).
+- **Pendiente:** `git push` cuando el usuario lo indique y ejecución del Paso 3 (`PLAN-0165` — compilación física de ISO + VM Hyper-V Gen2).
+
+---
+
 ## [2026-12-05T23:26:00-03:00] Saneamiento Quirúrgico Pre-Release (Paso 1) y Sincronización Completa con GitHub `origin/main` (Paso 2)
 
 - **Archivos Modificados:** `Lanzar-romanOS.ps1`, `scripts/GUI/romanOS-ControlCenter.ps1`, `scripts/Modules/Invoke-WindowsSecurityHardening.ps1`, `scripts/Modules/Win11-Debloat-v3-Adaptive.ps1`, `scripts/Core/Policy-Engine.ps1`, `MEMORY.md`.

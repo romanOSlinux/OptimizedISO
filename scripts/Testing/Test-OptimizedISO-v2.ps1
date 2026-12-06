@@ -1348,11 +1348,12 @@ $peContent58 = Get-Content $policyEnginePath58 -Raw
 Assert-True "PLAN-0058: Policy-Engine registra directiva POL_SEARCH_ALLOW_CLOUD" ([bool]($peContent58 -match 'Id\s*=\s*"POL_SEARCH_ALLOW_CLOUD"'))
 Assert-True "PLAN-0058: Policy-Engine registra directiva POL_SEARCH_ALLOW_LOCATION" ([bool]($peContent58 -match 'Id\s*=\s*"POL_SEARCH_ALLOW_LOCATION"'))
 
-# 3. Validar integracion en romanOS-ControlCenter.ps1 y Lanzar-romanOS.ps1
+# 3. Validar integracion consolidada de Optimize-ProcessMemory en Switch-GameDevMode (Modo Juego), Control Center y Lanzar-romanOS.ps1
 $ccScript58 = Join-Path (Split-Path $PSScriptRoot -Parent) "GUI\romanOS-ControlCenter.ps1"
 $ccContent58 = Get-Content $ccScript58 -Raw
-Assert-True "PLAN-0058: romanOS-ControlCenter.ps1 integra Optimize-ProcessMemory.ps1" ([bool]($ccContent58 -match 'Optimize-ProcessMemory\.ps1'))
-Assert-True "PLAN-0058: romanOS-ControlCenter.ps1 enlaza boton btnQuickTrim" ([bool]($ccContent58 -match 'btnQuickTrim'))
+$switchContent58 = Get-Content (Join-Path $modulesDir "Switch-GameDevMode.ps1") -Raw
+Assert-True "PLAN-0058: romanOS-ControlCenter.ps1 registra Optimize-ProcessMemory.ps1 y excluye Switch-GameDevMode del snapshot VSS" ([bool]($ccContent58 -match 'Optimize-ProcessMemory\.ps1' -and $ccContent58 -match 'Switch-GameDevMode'))
+Assert-True "PLAN-0058: Switch-GameDevMode.ps1 integra poda segura de RAM (Optimize-ProcessMemory.ps1) y restaura CPMINCORES" ([bool]($switchContent58 -match 'Optimize-ProcessMemory\.ps1' -and $switchContent58 -match '0cc5b647-c1df-4637-891a-dec35c318583 10'))
 Assert-True "PLAN-0058: Lanzar-romanOS.ps1 incluye Optimize-ProcessMemory.ps1 en su manifiesto" ([bool]($launcherContent56 -match 'Optimize-ProcessMemory\.ps1'))
 
 # 4. Validar inyeccion en el Builder New-OptimizedWindowsISO-v2.ps1

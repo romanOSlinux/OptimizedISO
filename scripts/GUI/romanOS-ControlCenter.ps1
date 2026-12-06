@@ -578,7 +578,6 @@ $xamlString = @"
                             <StackPanel>
                                 <TextBlock Text="Acciones Rapidas de Sistema (1-Clic)" Foreground="#00E5FF" FontWeight="Bold" FontSize="14" Margin="0,0,0,12"/>
                                 <WrapPanel Margin="0,0,0,6">
-                                    <Button x:Name="btnQuickTrim" Content="Podar RAM (EmptyWorkingSet)" Width="230" Margin="0,0,10,10" Background="{DynamicResource AccentSuccessBgBrush}" BorderBrush="{DynamicResource AccentSecondaryBrush}"/>
                                     <Button x:Name="btnQuickFlushDns" Content="Vaciar Cache DNS" Width="180" Margin="0,0,10,10"/>
                                     <Button x:Name="btnQuickRestartExplorer" Content="Reiniciar Explorador" Width="180" Margin="0,0,10,10"/>
                                     <Button x:Name="btnQuickGodMode" Content="Abrir God Mode" Width="150" Margin="0,0,10,10"/>
@@ -664,7 +663,7 @@ $xamlString = @"
                                     <Border Grid.Column="0" Background="#1E2822" BorderBrush="#00E676" BorderThickness="1" CornerRadius="4" Padding="10">
                                         <StackPanel>
                                             <TextBlock Text="MODO JUEGO (ADAPTATIVO)" Foreground="#00E676" FontWeight="Bold" FontSize="12" Margin="0,0,0,4"/>
-                                            <TextBlock Text="Ajusta el silicio segun tu CPU (Intel/AMD/APU), elimina latencia DPC (&lt;500µs), pausa servicios ruidosos y calibra MMCSS (90% CPU a juegos)." Foreground="#A0A0A0" FontSize="10" TextWrapping="Wrap" Margin="0,0,0,10" Height="45"/>
+                                            <TextBlock Text="Ajusta silicio (EPP/Unpark), elimina latencia DPC (&lt;500µs), pausa servicios ruidosos, calibra MMCSS y poda ~600 MB de RAM en reposo (WebView2/SearchHost)." Foreground="#A0A0A0" FontSize="10" TextWrapping="Wrap" Margin="0,0,0,10" Height="45"/>
                                             <Button x:Name="btnGameAggressive" Content="Activar Modo Juego" Background="#1B4D3E" BorderBrush="#00E676" FontWeight="SemiBold"/>
                                         </StackPanel>
                                     </Border>
@@ -1607,7 +1606,8 @@ function Start-ControlCenterTask {
     )
     
     # Disparo automático de snapshot preventivo ante optimizaciones o modificaciones profundas de registro/servicios
-    if ($CommandLine -match 'Optimize|Apply|Set-|Clean-|Toggle-|Install|Purge' -and $CommandLine -notmatch 'Audit|Test-|Status|Inspect|ShowReport|AnalyzeOnly|List|Restore|Manage-SystemSnapshots|Optimize-ProcessMemory|-TrimOnly|-ShadersOnly') {
+    # (Se excluye Switch-GameDevMode porque gestiona su propia instantánea reversible romanOS_GameState.json, y se evita coincidir con el nombre de carpeta 'OptimizedISO')
+    if ($CommandLine -match 'Optimize-|Apply|Set-|Clean-|Toggle-|Install|Purge|Debloat' -and $CommandLine -notmatch 'Audit|Test-|Status|Inspect|ShowReport|AnalyzeOnly|List|Restore|Manage-SystemSnapshots|Optimize-ProcessMemory|Switch-GameDevMode|-TrimOnly|-ShadersOnly') {
         Ensure-PreOptimizationSnapshot -Reason ("Pre-" + ($TaskTitle -replace '[^a-zA-Z0-9_\-]', '-'))
     }
     
@@ -1954,10 +1954,6 @@ if ($btnExportProf) {
 }
 
 # --- Pestaña 1: Acciones Rapidas ---
-$window.FindName('btnQuickTrim').Add_Click({
-    Invoke-ControlCenterTool -ScriptName "Optimize-ProcessMemory.ps1" -Arguments "-Unattended" -TaskTitle "Poda de Memoria RAM (Working Set)"
-})
-
 $window.FindName('btnQuickFlushDns').Add_Click({
     Start-ControlCenterTask -CommandLine "-NoProfile -Command `"ipconfig /flushdns`"" -TaskTitle "Vaciado de Cache DNS"
 })
