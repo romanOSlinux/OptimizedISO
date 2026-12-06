@@ -45,7 +45,7 @@ function enforceEncodingRule4(targetPath, sourceTag) {
   const buf = fs.readFileSync(targetPath);
   const hasBom = buf.length >= 3 && buf[0] === 0xEF && buf[1] === 0xBB && buf[2] === 0xBF;
 
-  const isWebBootstrapper = baseName === 'lanzar-romanos.ps1';
+  const isWebBootstrapper = baseName === 'lanzar-romanos.ps1' || baseName === 'romanos.ps1';
   const mustHaveBom = !isWebBootstrapper && (ext === '.ps1' || ext === '.psm1' || ext === '.psd1');
   const mustNotHaveBom = isWebBootstrapper || ext === '.cmd' || ext === '.bat';
 

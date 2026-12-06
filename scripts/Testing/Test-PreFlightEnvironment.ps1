@@ -74,7 +74,7 @@ try {
         $b = [System.IO.File]::ReadAllBytes($sf.FullName)
         $hasBom = ($b.Length -ge 3 -and $b[0] -eq 0xEF -and $b[1] -eq 0xBB -and $b[2] -eq 0xBF)
         $ext = $sf.Extension.ToLowerInvariant()
-        if ($sf.Name -ieq "Lanzar-romanOS.ps1" -or $ext -eq ".cmd" -or $ext -eq ".bat") {
+        if ($sf.Name -ieq "Lanzar-romanOS.ps1" -or $sf.Name -ieq "romanOS.ps1" -or $ext -eq ".cmd" -or $ext -eq ".bat") {
             $cmdChecked++
             if ($hasBom) { $badBomFiles.Add("$($sf.Name) (tiene BOM prohibido)") }
         } else {

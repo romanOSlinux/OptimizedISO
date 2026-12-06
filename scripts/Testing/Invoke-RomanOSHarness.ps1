@@ -92,7 +92,7 @@ Assert-Harness "Tier1_Static_AST" "Codificación UTF-8 BOM en 100% de scripts Po
     $badEncoding = @()
     foreach ($f in $psFiles) {
         $bytes = [System.IO.File]::ReadAllBytes($f.FullName)
-        if ($f.Name -ieq "Lanzar-romanOS.ps1") {
+        if ($f.Name -ieq "Lanzar-romanOS.ps1" -or $f.Name -ieq "romanOS.ps1") {
             $hasBom = ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF)
             $nonAscii = $false
             foreach ($b in $bytes) { if ($b -gt 127) { $nonAscii = $true; break } }
