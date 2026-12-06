@@ -27,7 +27,7 @@
 
 | Dimensión | Asignación Obligatoria | Protocolo de Ejecución |
 | :--- | :--- | :--- |
-| **Servidores MCP** | • **`fetch`** (`fetch_markdown`, `read_url_content`)<br>• **`memory`** (`search_nodes`, `read_graph`) | • Extraer especificaciones oficiales de Microsoft Learn, AMD Developer, Intel WDDM.<br>• Consultar el grafo de conocimiento persistente para recuperar decisiones técnicas y restricciones de sesiones previas. |
+| **Servidores MCP** | • **`romanos-core_fetch`** (`fetch_markdown`, `fetch_readable` vía `call_mcp_tool`) + `search_web`<br>• **`romanos-core_memory`** (`search_nodes`, `read_graph` vía `call_mcp_tool`) | • Extraer especificaciones oficiales de Microsoft Learn, AMD Developer, Intel WDDM.<br>• Consultar el grafo de conocimiento persistente para recuperar decisiones técnicas y restricciones de sesiones previas. |
 | **Skills Asignadas** | • `ask_question` / `/grill-me`<br>• `project-audit`<br>• `kb-catalog-researcher` | • Interrogar al usuario si hay ambigüedad estética o de preferencias de UI/UX.<br>• Auditar el estado actual del generador de ISO antes de proponer cambios.<br>• Investigar KBs oficiales en Microsoft Update Catalog si involucra servicing. |
 | **Herramientas Locales** | • `tools/everything/es.exe` | • Mapear existencia de archivos y dependencias sin saturar el contexto. |
 | **Gobernanza `AGENTS.md`** | • **Regla 2 (Cero Suposiciones)**<br>• **Regla 11 (Autonomía de Ingeniero)**<br>• **Regla 17.2 (Ciclo D3)**<br>• **Regla 19 (Inquisición Cero-Confianza)** | • Prohibido afirmar que un tweak de registro o flag funciona sin respaldo oficial.<br>• El agente asume la responsabilidad técnica de arquitectura, hardware y registro.<br>• Formular: *Claim $\rightarrow$ Doubt $\rightarrow$ Reconcile $\rightarrow$ Stop*.<br>• Someter toda afirmación al Tribunal de Fuentes Oficiales antes de codificar o probar. |
@@ -41,7 +41,7 @@
 
 | Dimensión | Asignación Obligatoria | Protocolo de Ejecución |
 | :--- | :--- | :--- |
-| **Servidores MCP** | • **`memory`** (`create_entities`, `create_relations`) | • Registrar la épica o hito en el grafo persistente con sus dependencias. |
+| **Servidores MCP** | • **`romanos-core_memory`** (`create_entities`, `create_relations` vía `call_mcp_tool`) | • Registrar la épica o hito en el grafo persistente con sus dependencias. |
 | **Skills Asignadas** | • `architecture-consolidation`<br>• `ecosystem-sync` | • Fragmentar el trabajo en tareas atómicas acotadas de 3 a 5 elementos (Map-Reduce).<br>• Ejecutar análisis de impacto en cascada sobre los scripts consumidores (SSOT). |
 | **Artefacto Git Obligatorio** | • `docs/plans/PLAN-NNNN-YYYYMMDD-<slug>.md`<br>• `docs/plans/README.md` | • Crear el plan formal en markdown con metadatos, fases, y estado `EN PROGRESO`.<br>• Registrar inmediatamente la entrada correlativa en el índice maestro de planes. |
 | **Gobernanza `AGENTS.md`** | • **Regla 0 (Git SSOT Paso Cero)**<br>• **Regla 5 (Trazabilidad de Planes)**<br>• **Regla 15 (Map-Reduce Anti-Amnesia)** | • Ejecutar `git status`, `git log -n 5 --oneline` y `git diff` antes de tocar archivos.<br>• Prohibido dejar planes solo en la memoria de chat efímera.<br>• Procesamiento en lotes de 3-5 items para evitar *lost-in-the-middle*. |
@@ -92,7 +92,7 @@
 
 | Dimensión | Asignación Obligatoria | Protocolo de Ejecución |
 | :--- | :--- | :--- |
-| **Servidores MCP** | • **`memory`** (`add_observations`, `create_entities`)<br>• **`github`** (`push_files`, `create_pull_request`) | • Registrar las observaciones técnicas y lecciones aprendidas en el grafo persistente.<br>• Sincronizar ramas y commits limpios en el remoto si aplica. |
+| **Servidores MCP** | • **`romanos-core_memory`** (`add_observations`, `create_entities` vía `call_mcp_tool`)<br>• **`romanos-core_github`** (`push_files`, `create_pull_request` vía `call_mcp_tool`) | • Registrar las observaciones técnicas y lecciones aprendidas en el grafo persistente.<br>• Sincronizar ramas y commits limpios en el remoto si aplica. |
 | **Supervisión Automática** | • **Regla 7 (Watchdog de Tareas / `schedule`)** | • Antes de ejecutar `git commit` con pre-commit hooks (~8s optimizado en PLAN-0162), emitir aviso visible y programar un temporizador de supervisión `schedule`. |
 | **Skills Asignadas** | • `git-workflow`<br>• `memory-protocol`<br>• `ecosystem-sync` | • Preparar commits atómicos y limpios exclusivamente de código fuente y documentación.<br>• Actualizar documentación en cascada (`README.md`, guías, planes) tratando docs como código. |
 | **Gobernanza `AGENTS.md`** | • **Regla 6 (Cero Binarios Pesados en Git)**<br>• **Regla 10 (Mantenimiento en Cascada)** | • Prohibido commitear archivos `.iso`, `.wim`, `.esd`, `.vhdx`, o `.msu`.<br>• Actualizar el estado del plan en `docs/plans/README.md` a `COMPLETADO`. |
@@ -107,7 +107,7 @@
 | *"La prueba pasó en memoria con un mock, así que la ISO está lista."* | **RECHAZADO (Regla 16).** Sin archivo ISO físico en disco (> 0 bytes) inspeccionado, el estado es `PENDIENTE DE COMPILACIÓN FÍSICA`. |
 | *"Capturé el error con catch {} para que el script no se interrumpa."* | **RECHAZADO (Regla 13 / CWE-390).** Arnés falla en Tier 1.4. Todo catch debe emitir advertencia o telemetría visible. |
 | *"Solo toqué un archivo, no hace falta correr el arnés completo."* | **RECHAZADO (CONSTRAINTS.md).** Obligatorio ejecutar `check:fast` tras cualquier edición y `check:task` al cerrar tarea. |
-| *"El log es muy largo, asumo que todo salió bien porque vi líneas verdes al final."* | **RECHAZADO (Regla 12).** Prohibido sesgo de confirmación. Obligatorio `grep_search` buscando `FAIL`, `ERROR` o `Exception` en el archivo físico de log. |
+| *"El log es muy largo, asumo que todo salió bien porque vi líneas verdes al final."* | **RECHAZADO (Regla 12).** Prohibido sesgo de confirmación. Obligatorio `Select-String` / lectura directa buscando `FAIL`, `ERROR` o `Exception` en el archivo físico de log. |
 | *"El script superó la prueba con ExitCode 0, así que está verificado y correcto."* | **RECHAZADO (Regla 19 / Dimensión F).** Falacia de validación circular. Una prueba no es válida si convalida un placebo, comando deprecado (`wmic`) o tweak dañino. Obligatorio contrastar primero con especificación oficial. |
 | *"Vi la versión del SO o parámetros en una línea de log o paquete de CBS/DISM, así que asumo que esa es la versión del sistema host."* | **RECHAZADO (Regla 21 / Anti-Log Anchoring).** Toda afirmación sobre el entorno host DEBE provenir de `scripts/Core/Get-HostTelemetry.ps1` o `Win32_OperatingSystem`. Prohibido inferir el SO a partir de paquetes evaluados en logs. |
 

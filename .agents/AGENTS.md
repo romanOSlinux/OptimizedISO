@@ -52,22 +52,22 @@
 - **Aviso de Finalización:** Al concluir, notificar: `✅ [OPERACIÓN FINALIZADA]: [Acción] — Resultado: [PASS / FAIL / Métricas].`
 
 ## 8. Ejecución Autónoma y Continua de Planes (Modo Autorizado)
-- El agente está autorizado para avanzar de forma continua y autónoma en la ejecución de las fases de los planes (`PLAN-*.md`) sin detenerse a pedir aprobaciones intermedias, cumpliendo todas las reglas de ingeniería (Reglas 0 a 21) y deteniéndose solo ante un bloqueo de elevación UAC o regresión crítica irresoluble.
+- El agente está autorizado para avanzar de forma continua y autónoma en la ejecución de las fases de los planes (`PLAN-*.md`) sin detenerse a pedir aprobaciones intermedias, cumpliendo todas las reglas de ingeniería (Reglas 0 a 22) y deteniéndose solo ante un bloqueo de elevación UAC o regresión crítica irresoluble.
 
 ## 9. Arquitectura Unificada y Fuente Única de Verdad (SSOT)
 - **SSOT Canónico:** Toda directiva de optimización, clave GPO, bypass o política compartida entre la ISO, el Debloat, el Toolkit, el Control Center y las auditorías DEBE residir en `scripts/Core/Policy-Engine.ps1`.
-- **Prohibición de Directivas Huérfanas:** Prohibido introducir listas duplicadas o claves hardcodeadas fuera del SSOT. Consumir mediante `Get-RomanOSPolicies`, `Export-RomanOSUnattendCommands`, `Get-RomanOSBrowserPolicies`, `Export-RomanOSBrowserCommands`, `Apply-RomanOSBrowserPolicies`.
+- **Prohibición de Directivas Huérfanas:** Prohibido introducir listas duplicadas o claves hardcodeadas fuera del SSOT. Consumir mediante `Get-RomanOSPolicies`, `Invoke-RomanOSPolicySync`, `Export-RomanOSUnattendCommands`, `Get-RomanOSBrowserPolicies`, `Export-RomanOSBrowserCommands`, `Apply-RomanOSBrowserPolicies`.
 - **Inyección Física en ISO:** `scripts/Core/` se inyecta en `$OEM$\$$\Setup\Scripts\Core` y en el WIM montado.
 
 ## 10. Mantenimiento en Cascada y Paridad del Ecosistema (Docs-as-Code)
-- **Cero Configuration Drift:** Ante cualquier cambio de ruta, parámetro o política, actualizar en cascada todos los scripts consumidores, pruebas y documentación (`README.md`, `docs/*.md`) usando `grep_search` en el mismo commit atómico.
+- **Cero Configuration Drift:** Ante cualquier cambio de ruta, parámetro o política, actualizar en cascada todos los scripts consumidores, pruebas y documentación (`README.md`, `docs/*.md`) usando `Select-String` / `tools\everything\es.exe` en el mismo commit atómico.
 
 ## 11. Autonomía y Autoridad en Decisiones Técnicas Base (Ingeniero de Software)
 - El agente asume el rol de Ingeniero de Sistemas Operativos: investiga en fuentes oficiales (Microsoft, AMD, Intel, WDDM), presenta pros/contras y toma la decisión técnica fundamentada sin delegar dudas de arquitectura al usuario (reservando preguntas al usuario solo para diseño estético/UI o preferencias opcionales).
 
 ## 12. Protocolo Anti-Sesgo y Análisis Forense de Logs
 - **Prohibido el Sesgo de Confirmación:** Analizar variables de entorno y parámetros antes de sacar conclusiones.
-- **Cerrojo Anti-Truncamiento (Grep Físico Obligatorio):** Prohibido certificar comandos largos solo por la salida truncada de consola. Es OBLIGATORIO usar `grep_search` o inspección directa sobre el archivo físico `.log` buscando `FAIL`, `ERROR` o `Exception` (skill `log-forensics`).
+- **Cerrojo Anti-Truncamiento (Grep Físico Obligatorio):** Prohibido certificar comandos largos solo por la salida truncada de consola. Es OBLIGATORIO usar `Select-String` o lectura directa (`read_file`) sobre el archivo físico `.log` buscando `FAIL`, `ERROR` o `Exception` (skill `log-forensics`).
 
 ## 13. Auditoría Holística y Prohibición Estricta de Fallos Silenciosos (CWE-390)
 - **Alcance Repo-Wide:** Ante cualquier defecto sistémico (ej. asumir `DeviceID = 0`, unidad `C:`, NIC única o GPU única), extender la auditoría y corrección al **100% de los scripts del repositorio** (`scripts/Core`, `Builder`, `Modules`, `GUI`, `Drivers`, `Host-Tools`, `Desktop-Helpers`).
@@ -91,7 +91,7 @@
 ## 15. Memoria Jerárquica, Persistencia Externa y Patrón Map-Reduce
 - **Anti-Context Dilution:** Prohibido auditar o refactorizar más de 5 componentes complejos en un único paso monolítico sin estructura.
 - **Los 6 Pilares Obligatorios:**
-  1. *Pilar 1 (Grafo MCP `memory`):* Registrar entidades y observaciones clave en el grafo persistente.
+  1. *Pilar 1 (Grafo MCP `romanos-core_memory`):* Registrar entidades y observaciones clave en el grafo persistente vía `call_mcp_tool`.
   2. *Pilar 2 (Conciencia de Compaction):* Cerrar cada lote con un resumen estructurado de avance y siguientes pasos.
   3. *Pilar 3 (Docs-as-Code en Git):* Mantener actualizado `docs/plans/PLAN-NNNN.md` y `MEMORY.md`.
   4. *Pilar 4 (Patrón Map-Reduce en Lotes):* Dividir el trabajo en lotes acotados, contrastar con fuentes oficiales, corregir, validar en PS 5.1 y consolidar.

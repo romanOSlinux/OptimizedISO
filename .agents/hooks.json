@@ -1,14 +1,22 @@
 {
-  "git-hygiene-guard": {
-    "description": "Valida higiene de Git y previene rastreo accidental de binarios pesados",
+  "encoding-and-git-guard": {
+    "enabled": true,
+    "description": "Auto-repara UTF-8 BOM/No-BOM (Regla 4) tras edit_file/write_file o al inicio de turno tras Accept del IDE, y previene rastreo de binarios pesados en git add/commit (Regla 6)",
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "node scripts/post-tool-guard.js",
+        "timeout": 10
+      }
+    ],
     "PostToolUse": [
       {
-        "matcher": "run_command",
+        "matcher": "*",
         "hooks": [
           {
             "type": "command",
-            "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File .agents/skills/git-workflow/scripts/Test-GitWorkspaceHygiene.ps1",
-            "timeout": 15
+            "command": "node scripts/post-tool-guard.js",
+            "timeout": 10
           }
         ]
       }
