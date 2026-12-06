@@ -1,3 +1,15 @@
+## [2026-12-06T14:20:00-03:00] Auditoría Integral 100% AST y Plano Maestro de Re-Arquitectura `romanOS` v4.0 (`PLAN-0168` — `PENDIENTE` de Aprobación)
+
+- **Archivos Creados / Actualizados (Solo Planificación — `0` Scripts de Producción Modificados):** `docs/plans/PLAN-0168-20261206-rearquitectura-identidad-consolidacion-i18n-romanos.md`, `docs/plans/README.md`, `MEMORY.md`, artefacto `rearquitectura_maestra_romanos_plan0168.md`, inventario máquina `scratch/full_inventory_audit.json` (gitignored) y entidad MCP `PLAN-0168_romanOS_v4_ReArchitecture`.
+- **Hitos Logrados y Verificados Empíricamente:**
+  1. **Auditoría 100% del Repositorio (`153` ejecutables fuera de `tools/` / `.agents/`):** Inventariados por AST los `90` `.ps1` (`57,684` líneas; `ROOT:1, Builder:4, Core:13, Desktop-Helpers:8, Drivers:3, GUI:2, Host-Tools:7, Modules:23, Testing:29`) y los `63` `.cmd` (`5` raíz + `58` internos).
+  2. **Decisión de Ingeniería de Idioma Aprobada por el Usuario:** Código fuente, nombres de archivo, identificadores y comentarios **100% Inglés Técnico ASCII** (eliminando el riesgo medido de `412` errores AST en `36/90` scripts bajo Windows-1252 sin BOM) + capa visual bilingüe desacoplada **`locales/en-US.json`** y **`locales/es-ES.json`** servida por `Core/RomanOS.Locale.ps1` para `App/ControlCenter.ps1` y `App/Studio.ps1`.
+  3. **Arquitectura Objetivo `romanOS` v4.0 (`153 → 39` principales + `1` shim = `-74%`):** `1` bootstrapper `romanOS.ps1` (+ shim `Lanzar-romanOS.ps1` de 5 líneas), `6` motores `Core/RomanOS.*.ps1`, `2` apps WPF `App/{ControlCenter,Studio}.ps1`, `11` módulos 1-clic `Modules/`, `6` builders `Builder/`, `10` scripts `Testing/` (`8` suites + `2` Hyper-V) y `3` `.cmd` (`Start-romanOS-ControlCenter.cmd`, `Start-romanOS-Studio.cmd`, `New-RomanOSTestVM.cmd`).
+  4. **Seguridad de Ejecución (`PLAN-0168` en `8` Fases: `Fase 0` a `Fase 7`):** Aislamiento en rama dedicada `refactor/romanos-v4-architecture` dejando `main` (`204d8ae`) intacto, regla Stop-the-Line y checkpoints obligatorios tras cada fase.
+- **Pendiente:** Aprobación o ajustes del usuario sobre `PLAN-0168` antes de abrir la rama `refactor/romanos-v4-architecture` e iniciar la `Fase 0`.
+
+---
+
 ## [2026-12-06T13:51:00-03:00] Consolidación de Modo Juego: Poda de RAM Integrada (~602 MB), Eliminación de Botón Redundante, Simetría Core Parking y Fast-Path Sin Snapshot VSS Lento
 
 - **Archivos Modificados:** `scripts/Modules/Switch-GameDevMode.ps1`, `scripts/GUI/romanOS-ControlCenter.ps1`, `scripts/Testing/Test-OptimizedISO-v2.ps1`, `scripts/Testing/Test-FunctionalContracts.ps1`, `MEMORY.md`.
