@@ -5525,15 +5525,10 @@ foreach ($subm in $suiteSubmodules) {
 # ------------------------------------------------------------------
 $hostSetupSrc   = Join-Path $ScriptsDir "Host-Tools\Desplegar-Setup-Host.ps1"
 $hostSetupCmd   = Join-Path $ScriptsDir "Host-Tools\Desplegar-Setup-Host.cmd"
-$antigravitySrc = Join-Path $ScriptsDir "Host-Tools\Setup-AntigravityWindows.ps1"
 
 if (Test-Path $hostSetupSrc) {
     Copy-Item -Path $hostSetupSrc -Destination (Join-Path $OEMScriptsDir "Desplegar-Setup-Host.ps1") -Force
     Copy-Item -Path $hostSetupSrc -Destination (Join-Path $OEMScriptsDir1 "Desplegar-Setup-Host.ps1") -Force
-}
-if (Test-Path $antigravitySrc) {
-    Copy-Item -Path $antigravitySrc -Destination (Join-Path $OEMScriptsDir "Setup-AntigravityWindows.ps1") -Force
-    Copy-Item -Path $antigravitySrc -Destination (Join-Path $OEMScriptsDir1 "Setup-AntigravityWindows.ps1") -Force
 }
 if (Test-Path $hostSetupCmd) {
     Copy-Item -Path $hostSetupCmd -Destination (Join-Path $OEMScriptsDir "Desplegar-Setup-Host.cmd") -Force

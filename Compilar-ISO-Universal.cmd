@@ -3,7 +3,7 @@ setlocal EnableDelayedExpansion
 
 REM ======================================================================
 REM  Compilador 1-Clic de ISO romanOS Universal
-REM  Preset: Preset_Gaming_Universal.json (Perfil 3 Hardcore, Universal)
+REM  Preset: presets\Gaming.json (Perfil 3 Hardcore, Universal)
 REM
 REM  Cumplimiento de Reglas:
 REM    - Regla 1: Entorno nativo Windows y elevacion UAC transparente
@@ -36,11 +36,11 @@ cd /d "%~dp0"
 echo.
 echo ======================================================================
 echo   romanOS ISO Builder - Compilacion Universal Automatizada
-echo   Preset: Preset_Gaming_Universal.json
+echo   Preset: presets\Gaming.json
 echo ======================================================================
 echo.
 
-set "PRESET_FILE=%~dp0Preset_Gaming_Universal.json"
+set "PRESET_FILE=%~dp0presets\Gaming.json"
 
 if not exist "%PRESET_FILE%" (
     echo [ERROR] No se encontro el archivo de preset:

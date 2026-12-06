@@ -206,36 +206,9 @@ function Configure-DevAndAIEcosystem {
         }
     }
 
-    # 3. Provisionamiento de Antigravity IDE
-    Write-HostStep "Localizando script de aprovisionamiento de Antigravity..."
-    $candidateScripts = @(
-        (Join-Path $PSScriptRoot "Setup-AntigravityWindows.ps1"),
-        "$env:WINDIR\Setup\Scripts\Setup-AntigravityWindows.ps1",
-        "$env:WINDIR\Setup\Scripts\Host-Tools\Setup-AntigravityWindows.ps1",
-        (Join-Path (Split-Path $PSScriptRoot -Parent) "Host-Tools\Setup-AntigravityWindows.ps1")
-    )
-
-    $antigravityFound = $null
-    foreach ($c in $candidateScripts) {
-        if ($c -and (Test-Path $c)) {
-            $antigravityFound = $c
-            break
-        }
-    }
-
-    if ($antigravityFound) {
-        Write-HostOK "Inicializador de Antigravity localizado en: $antigravityFound"
-        if ($PSCmdlet.ShouldProcess("Antigravity", "Ejecutar provisionamiento de reglas, skills y entorno")) {
-            try {
-                & "$antigravityFound" -SetExecutionPolicy
-                Write-HostOK "Entorno de Antigravity aprovisionado con exito."
-            } catch {
-                Write-HostWarn "Incidencia al aprovisionar Antigravity: $($_.Exception.Message)"
-            }
-        }
-    } else {
-        Write-HostWarn "Setup-AntigravityWindows.ps1 no encontrado en las rutas estandar. El entorno podra inicializarse luego."
-    }
+    # 3. Dev environment bootstrap note (moved to .agents/scripts/Initialize-DevEnvironment.ps1)
+    Write-HostStep "Verificando entorno de desarrollo opcional..."
+    Write-HostOK "El aprovisionamiento de Antigravity IDE pertenece a .agents/scripts/Initialize-DevEnvironment.ps1 (fuera del paquete de produccion)."
 
     # 4. Auditoria de aceleradores de IA (NPU o GPU Tensor / DirectML)
     Write-HostStep "Verificando aceleradores de IA (NPU / DirectML)..."

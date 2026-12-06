@@ -1595,9 +1595,9 @@ if (Test-Path $desplegarPs1Path) {
 $desplegarCmdPath = Join-Path $projectRootDir "scripts\Host-Tools\Desplegar-Setup-Host.cmd"
 Assert-True "PLAN-0063: Desplegar-Setup-Host.cmd existe en Host-Tools" (Test-Path $desplegarCmdPath)
 
-# 3. Validar Presets Universales (PLAN-0158)
-$presetGamingPath = Join-Path $projectRootDir "Preset_Gaming_Universal.json"
-Assert-True "PLAN-0158: Preset_Gaming_Universal.json existe en la raiz" (Test-Path $presetGamingPath)
+# 3. Validar Presets Universales (PLAN-0158 / PLAN-0168 presets/)
+$presetGamingPath = Join-Path $projectRootDir "presets\Gaming.json"
+Assert-True "PLAN-0158: presets/Gaming.json existe en presets/" (Test-Path $presetGamingPath)
 
 if (Test-Path $presetGamingPath) {
     $presetJson = Get-Content $presetGamingPath -Raw | ConvertFrom-Json
@@ -1607,8 +1607,8 @@ if (Test-Path $presetGamingPath) {
     Assert-True "PLAN-0158: Preset EnableHyperV esta activado" ([bool]$presetJson.EnableHyperV)
 }
 
-$presetWorkstationPath = Join-Path $projectRootDir "Preset_Workstation_Universal.json"
-Assert-True "PLAN-0158: Preset_Workstation_Universal.json existe en la raiz" (Test-Path $presetWorkstationPath)
+$presetWorkstationPath = Join-Path $projectRootDir "presets\Workstation.json"
+Assert-True "PLAN-0158: presets/Workstation.json existe en presets/" (Test-Path $presetWorkstationPath)
 
 # 4. Validar lanzador 1-clic universal Compilar-ISO-Universal.cmd
 $compilarCmdPath = Join-Path $projectRootDir "Compilar-ISO-Universal.cmd"

@@ -1158,7 +1158,7 @@ $btnExportPreset.Add_Click({
     Write-StudioLog "Boton 'Solo JSON' presionado."
     $dlg = New-Object Microsoft.Win32.SaveFileDialog
     $dlg.Filter = 'Archivo JSON (*.json)|*.json'
-    $dlg.FileName = 'Preset_romanOS_Studio.json'
+    $dlg.FileName = 'Studio.json'
     if ($dlg.ShowDialog() -eq $true) {
         $config = Get-StudioBuildConfig
         try {

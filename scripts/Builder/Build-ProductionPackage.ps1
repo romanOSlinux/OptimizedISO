@@ -59,10 +59,12 @@ Write-Host "====================================================================
 $rootFilesToCopy = @(
     "Lanzar-romanOS.cmd",
     "Lanzar-romanOS.ps1",
-    "Preset_Gaming_Universal.json",
-    "Preset_Workstation_Universal.json",
-    "Preset_romanOS_Studio.json",
     "README.md"
+)
+
+$extraRootDirsToCopy = @(
+    "presets",
+    "locales"
 )
 
 $scriptDirsToCopy = @(
@@ -139,6 +141,23 @@ foreach ($file in $rootFilesToCopy) {
         }
     } else {
         Write-Warning "[Empaquetador] Archivo opcional no encontrado en raíz: $file"
+    }
+}
+
+foreach ($rootDirName in $extraRootDirsToCopy) {
+    $srcExtraDir = Join-Path $script:RepoRoot $rootDirName
+    if (Test-Path -LiteralPath $srcExtraDir) {
+        $dstExtraDir = Join-Path $portableTarget $rootDirName
+        if ($PSCmdlet.ShouldProcess($srcExtraDir, "Copiar directorio raiz hacia $dstExtraDir")) {
+            Copy-Item -Path $srcExtraDir -Destination $dstExtraDir -Recurse -Force
+            $extraFiles = @(Get-ChildItem -Path $srcExtraDir -File -Recurse)
+            $packageMetrics.FilesCopied += $extraFiles.Count
+            $extraBytes = ($extraFiles | Measure-Object -Property Length -Sum).Sum
+            if ($extraBytes) { $packageMetrics.TotalBytes += $extraBytes }
+            Write-Host "  [+] Copiado directorio: $rootDirName/ ($($extraFiles.Count) archivos)" -ForegroundColor Green
+        } else {
+            Write-Host "  [WhatIf] Se copiaría directorio: $rootDirName/" -ForegroundColor Gray
+        }
     }
 }
 
