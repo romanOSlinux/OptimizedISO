@@ -1,0 +1,210 @@
+﻿<#
+.SYNOPSIS
+    romanOS Unified System Compliance, Post-Install, Footprint & Drift Auditor (Invoke-RomanOSAudit.ps1)
+
+.DESCRIPTION
+    Canonical diagnostic and auditing module absorbing:
+      - scripts\Modules\Audit-SystemOptimization.ps1
+      - scripts\Modules\PostInstall-Diagnostics.ps1
+      - scripts\Modules\Audit-FreshInstallFootprint.ps1
+      - scripts\Modules\Watchdog-ServiceDrift.ps1
+      - scripts\Core\Test-StorageStackBypassIO.ps1
+      - scripts\Core\Test-KernelTimerResolution.ps1
+      - scripts\Core\Test-RegistryHiveDrift.ps1
+
+    100% read-only by default (zero system mutations unless -FixDrift is explicitly passed).
+    100% English ASCII source code. Compatible with Windows PowerShell 5.1 and 7+.
+#>
+
+[CmdletBinding(SupportsShouldProcess = $true)]
+param(
+    [ValidateSet('Quick', 'Full', 'PostInstall', 'Footprint', 'Drift')]
+    [string]$Scope = 'Full',
+
+    [ValidateSet(1, 2, 3)]
+    [int]$ExpectedProfile = 3,
+
+    [switch]$FixDrift,
+    [string]$ExportPath = '',
+    [switch]$Quiet,
+    [switch]$PassThru,
+    [switch]$Unattended,
+    [switch]$SkipElevation
+)
+
+$ErrorActionPreference = 'Continue'
+if ($Unattended) { $Quiet = $true }
+$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+
+# Resolve Core engines
+$scriptDir = if ($PSScriptRoot) { $PSScriptRoot } else { Split-Path -Parent $MyInvocation.MyCommand.Path }
+$coreDirs = @(
+    (Join-Path (Split-Path $scriptDir -Parent) 'Core'),
+    (Join-Path $scriptDir 'Core'),
+    (Join-Path $env:SystemRoot 'Setup\Scripts\Core')
+)
+foreach ($d in $coreDirs) {
+    $polCand = Join-Path $d 'RomanOS.Policy.ps1'
+    $hwCand  = Join-Path $d 'RomanOS.Hardware.ps1'
+    if (Test-Path -LiteralPath $polCand) { . $polCand }
+    if (Test-Path -LiteralPath $hwCand)  { . $hwCand }
+    if (Test-Path -LiteralPath $polCand) { break }
+}
+
+function Get-RomanOSKernelTimerSnapshot {
+    if (-not ([System.Management.Automation.PSTypeName]'RomanOS.NtTimerQuery').Type) {
+        try {
+            Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+namespace RomanOS {
+    public static class NtTimerQuery {
+        [DllImport("ntdll.dll", SetLastError = true)]
+        public static extern int NtQueryTimerResolution(out uint MinimumResolution, out uint MaximumResolution, out uint CurrentResolution);
+    }
+}
+"@ -ErrorAction Stop
+        } catch {
+            Write-Warning "[Audit] Failed to compile NtQueryTimerResolution P/Invoke: $($_.Exception.Message)"
+            return [PSCustomObject]@{ Available = $false; CurrentMs = $null; MinMs = $null; MaxMs = $null }
+        }
+    }
+    [uint32]$minR = 0; [uint32]$maxR = 0; [uint32]$curR = 0
+    $st = [RomanOS.NtTimerQuery]::NtQueryTimerResolution([ref]$minR, [ref]$maxR, [ref]$curR)
+    return [PSCustomObject]@{
+        Available = ($st -eq 0)
+        MinMs     = [math]::Round($minR / 10000.0, 3)
+        MaxMs     = [math]::Round($maxR / 10000.0, 3)
+        CurrentMs = [math]::Round($curR / 10000.0, 3)
+    }
+}
+
+function Get-RomanOSStorageBypassIOSnapshot {
+    $sysDrive = if ($env:SystemDrive) { $env:SystemDrive } else { 'C:' }
+    $supported = $false; $rawLine = 'Unknown'
+    try {
+        $out = (& fsutil bypassio state $sysDrive 2>&1) -join ' '
+        $rawLine = $out.Trim()
+        if ($out -match 'currently supported|actualmente compatible') { $supported = $true }
+    } catch {
+        Write-Warning "[Audit] fsutil bypassio probe warning: $($_.Exception.Message)"
+    }
+    return [PSCustomObject]@{ Drive = $sysDrive; BypassIOSupported = $supported; Detail = $rawLine }
+}
+
+function Invoke-RomanOSDriftCheck {
+    [CmdletBinding(SupportsShouldProcess = $true)]
+    param([switch]$Remediate)
+
+    $watchedServices = @(
+        @{ Name = 'DiagTrack'; Expected = 'Disabled' },
+        @{ Name = 'dmwappushservice'; Expected = 'Disabled' }
+    )
+    $drifted = [System.Collections.Generic.List[PSCustomObject]]::new()
+    foreach ($ws in $watchedServices) {
+        $svc = Get-Service -Name $ws.Name -ErrorAction SilentlyContinue
+        if ($svc -and $svc.StartType.ToString() -ne $ws.Expected) {
+            $fixed = $false
+            if ($Remediate -and $isAdmin -and $PSCmdlet.ShouldProcess($ws.Name, "Remediate drift to $($ws.Expected)")) {
+                try {
+                    if ($svc.Status -eq 'Running') { Stop-Service -Name $ws.Name -Force -ErrorAction SilentlyContinue }
+                    Set-Service -Name $ws.Name -StartupType $ws.Expected -ErrorAction Stop
+                    $fixed = $true
+                } catch {
+                    Write-Warning "[Drift] Failed remediating service '$($ws.Name)': $($_.Exception.Message)"
+                }
+            }
+            $drifted.Add([PSCustomObject]@{ Type = 'Service'; Name = $ws.Name; Actual = $svc.StartType.ToString(); Expected = $ws.Expected; Remediated = $fixed })
+        }
+    }
+    return [PSCustomObject]@{ DriftCount = $drifted.Count; Items = $drifted }
+}
+
+if ($MyInvocation.InvocationName -ne '.') {
+    $sw = [System.Diagnostics.Stopwatch]::StartNew()
+    $hostTel = if (Get-Command 'Get-RomanOSHostTelemetry' -ErrorAction SilentlyContinue) { Get-RomanOSHostTelemetry -Quiet } else { $null }
+    $hwProf  = if (Get-Command 'Get-SystemHardwareProfile' -ErrorAction SilentlyContinue) { Get-SystemHardwareProfile } else { $null }
+
+    # 1. SSOT Policy Audit
+    $osPolicies = @(Get-RomanOSPolicies -Profile $ExpectedProfile | ForEach-Object { $_ })
+    $osPassed = 0; $osFailedList = [System.Collections.Generic.List[string]]::new()
+    foreach ($p in $osPolicies) {
+        $r = Test-RomanOSPolicy -Policy $p
+        if ($r.IsApplied) { $osPassed++ } else { $osFailedList.Add("$($p.Id) (Expected=$($p.ExpectedValue), Actual=$($r.ActualValue))") }
+    }
+
+    # 2. Browser Policy Audit
+    $brPolicies = @(Get-RomanOSBrowserPolicies -Browser 'All' | ForEach-Object { $_ })
+    $brPassed = 0
+    foreach ($bp in $brPolicies) {
+        if ((Test-RomanOSPolicy -Policy $bp).IsApplied) { $brPassed++ }
+    }
+
+    # 3. System Invariants
+    $invariants = if (Get-Command 'Assert-RomanOSInvariants' -ErrorAction SilentlyContinue) { Assert-RomanOSInvariants } else { [PSCustomObject]@{ Passed = $true; TotalInvariants = 0; ViolationsCount = 0 } }
+
+    # 4. Extended probes for Full / PostInstall / Footprint / Drift
+    $timer    = if ($Scope -in @('Full', 'PostInstall', 'Footprint')) { Get-RomanOSKernelTimerSnapshot } else { $null }
+    $bypassIO = if ($Scope -in @('Full', 'PostInstall')) { Get-RomanOSStorageBypassIOSnapshot } else { $null }
+    $drift    = if ($Scope -in @('Full', 'Drift', 'PostInstall')) { Invoke-RomanOSDriftCheck -Remediate:$FixDrift } else { $null }
+
+    $procs = @(Get-Process -ErrorAction SilentlyContinue)
+    $sysLetter = if ($env:SystemDrive) { $env:SystemDrive } else { 'C:' }
+    $disk = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='$sysLetter'" -ErrorAction SilentlyContinue
+    $freeDiskGB = if ($disk) { [math]::Round($disk.FreeSpace / 1GB, 2) } else { 0 }
+
+    $footprint = [PSCustomObject]@{
+        ProcessCount  = $procs.Count
+        UsedRAMGB     = if ($hostTel) { $hostTel.UsedPhysicalRAM } else { 0 }
+        FreeRAMGB     = if ($hostTel) { $hostTel.FreePhysicalRAM } else { 0 }
+        TotalRAMGB    = if ($hostTel) { $hostTel.TotalVisibleRAM } else { 0 }
+        SystemDrive   = $sysLetter
+        FreeDiskGB    = $freeDiskGB
+    }
+
+    $policyPct = if ($osPolicies.Count -gt 0) { [math]::Round(($osPassed / $osPolicies.Count) * 100, 1) } else { 0 }
+    $sw.Stop()
+
+    $report = [PSCustomObject]@{
+        Timestamp       = (Get-Date).ToString('o')
+        Scope           = $Scope
+        Host            = $hostTel
+        Hardware        = if ($hwProf) { [PSCustomObject]@{ CPU = $hwProf.CPU.Name; GPU = $hwProf.GPU.GpuSummary; RAMGiB = $hwProf.RAM.TotalGiB } } else { $null }
+        PoliciesPassed  = $osPassed
+        PoliciesTotal   = $osPolicies.Count
+        PolicyScorePct  = $policyPct
+        FailedPolicies  = @($osFailedList)
+        BrowsersPassed  = $brPassed
+        BrowsersTotal   = $brPolicies.Count
+        Invariants      = $invariants
+        KernelTimer     = $timer
+        StorageBypassIO = $bypassIO
+        ServiceDrift    = $drift
+        Footprint       = $footprint
+        DurationSeconds = [math]::Round($sw.Elapsed.TotalSeconds, 2)
+    }
+
+    if ($ExportPath) {
+        try {
+            $parent = Split-Path -Parent $ExportPath
+            if ($parent -and -not (Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Path $parent -Force | Out-Null }
+            $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+            [System.IO.File]::WriteAllText($ExportPath, ($report | ConvertTo-Json -Depth 5), $utf8NoBom)
+        } catch {
+            Write-Warning "[Invoke-RomanOSAudit] Failed exporting JSON report to '$ExportPath': $($_.Exception.Message)"
+        }
+    }
+
+    if (-not $Quiet) {
+        Write-Host "=== romanOS SYSTEM AUDIT ($Scope) ===" -ForegroundColor Cyan
+        if ($hostTel) { Write-Host "  Host OS     : $($hostTel.Caption) $($hostTel.DisplayVersion) (Build $($hostTel.FullBuild))" -ForegroundColor White }
+        Write-Host "  SSOT Policy : $osPassed / $($osPolicies.Count) ($policyPct%)" -ForegroundColor $(if ($policyPct -ge 95) { 'Green' } else { 'Yellow' })
+        Write-Host "  Browsers    : $brPassed / $($brPolicies.Count)" -ForegroundColor Green
+        Write-Host "  Invariants  : Passed=$($invariants.Passed) (Violations=$($invariants.ViolationsCount))" -ForegroundColor $(if ($invariants.Passed) { 'Green' } else { 'Red' })
+        if ($timer) { Write-Host "  KernelTimer : $($timer.CurrentMs) ms (Min=$($timer.MinMs) ms | Max=$($timer.MaxMs) ms)" -ForegroundColor Cyan }
+        if ($drift) { Write-Host "  Drift Items : $($drift.DriftCount)" -ForegroundColor $(if ($drift.DriftCount -eq 0) { 'Green' } else { 'Yellow' }) }
+        Write-Host "  Footprint   : $($footprint.ProcessCount) processes | RAM $($footprint.UsedRAMGB)/$($footprint.TotalRAMGB) GB | Disk $sysLetter $freeDiskGB GB free" -ForegroundColor Gray
+    }
+
+    if ($PassThru) { return $report }
+}
