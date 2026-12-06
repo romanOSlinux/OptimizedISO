@@ -2693,15 +2693,15 @@ if ($applyNagle) {
 #endregion
 
 # ============================================================
-#region 14. DISM component store cleanup (Desacoplado a Toolkit)
+#region 14. DISM component store cleanup (Desacoplado a Control Center / Mantenimiento)
 # ============================================================
 Write-Host "`n[14] Almacen de Componentes WinSxS..." -ForegroundColor Cyan
 if ($isIsoOptimized) {
     Write-Host "  [OK] El almacen WinSxS ya fue consolidado y purgado offline por la ISO (DISM /ResetBase)." -ForegroundColor Green
     Write-Host "  [i] Para mantenimiento periodico futuro o tras instalar Windows Updates, use:" -ForegroundColor DarkGray
-    Write-Host "      - romanOS-Toolkit.ps1 (Modulo Mantenimiento) o Invoke-WindowsMaintenance.ps1 -DeepClean" -ForegroundColor Gray
+    Write-Host "      - romanOS Control Center (Modulo Mantenimiento) o Invoke-WindowsMaintenance.ps1 -DeepClean" -ForegroundColor Gray
 } else {
-    Write-Host "  [i] Mantenimiento de WinSxS disponible a demanda en romanOS-Toolkit.ps1 / Invoke-WindowsMaintenance.ps1." -ForegroundColor Gray
+    Write-Host "  [i] Mantenimiento de WinSxS disponible a demanda en romanOS Control Center / Invoke-WindowsMaintenance.ps1." -ForegroundColor Gray
 }
 #endregion
 
@@ -2749,7 +2749,7 @@ if ($contextAlreadyInstalled) {
                 Write-Host "  ! Error ejecutando Add-OptimizedContextMenus.ps1: $($_.Exception.Message)" -ForegroundColor Yellow
             }
         } else {
-            Write-Host "  [!] Add-OptimizedContextMenus.ps1 no encontrado. Use romanOS-Toolkit.ps1 para instalar la suite." -ForegroundColor Yellow
+            Write-Host "  [!] Add-OptimizedContextMenus.ps1 no encontrado. Use romanOS Control Center para instalar la suite." -ForegroundColor Yellow
         }
     } else {
         Write-Host "`n[15] Omitiendo funciones de menu contextual." -ForegroundColor Gray
@@ -2758,7 +2758,7 @@ if ($contextAlreadyInstalled) {
 #endregion
 
 # ============================================================
-#region 16. Optimizacion de Navegadores Web (Desacoplado a Toolkit/Modulo Dedicado)
+#region 16. Optimizacion de Navegadores Web (Desacoplado a Control Center / Modulo Dedicado)
 # Ref: PLAN-0032 / PLAN-0033 - Desacoplamiento e Idempotencia
 # ============================================================
 Write-Host "`n[16] Optimizacion de Navegadores Web (Modulo Desacoplado)..." -ForegroundColor Cyan
@@ -2766,10 +2766,10 @@ if ($isIsoOptimized) {
     Write-Host "  [OK] Las directivas GPO de navegadores (Edge, Chrome, Firefox, Brave) ya fueron" -ForegroundColor Green
     Write-Host "       aplicadas por la ISO romanOS durante el despliegue inicial." -ForegroundColor Green
     Write-Host "  [i] Para re-aplicar, auditar o actualizar directivas de navegadores, use:" -ForegroundColor DarkGray
-    Write-Host "      - romanOS-Toolkit.ps1 (Modulo Navegadores) o Optimize-WebBrowsers.ps1 directamente" -ForegroundColor Gray
+    Write-Host "      - romanOS Control Center (Modulo Navegadores) o Optimize-WebBrowsers.ps1 directamente" -ForegroundColor Gray
 } else {
     Write-Host "  [i] Optimizacion de navegadores disponible a demanda (modulo dedicado desacoplado):" -ForegroundColor Gray
-    Write-Host "      - romanOS-Toolkit.ps1 (Modulo Navegadores) o Optimize-WebBrowsers.ps1 -Browser All" -ForegroundColor Gray
+    Write-Host "      - romanOS Control Center (Modulo Navegadores) o Optimize-WebBrowsers.ps1 -Browser All" -ForegroundColor Gray
 }
 #endregion
 

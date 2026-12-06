@@ -221,27 +221,12 @@ $script:searchDirs += @(
     "C:\Windows\Setup\Scripts\Builder",
     "C:\Windows\Setup\Scripts\DesktopHelpers",
     $(if ($env:PUBLIC) { "$env:PUBLIC\Desktop\romanOS Helpers" } else { "C:\Users\Public\Desktop\romanOS Helpers" }),
-    "C:\OptimizedISO\scripts",
-    "C:\OptimizedISO\scripts\Modules",
-    "C:\OptimizedISO\scripts\Desktop-Helpers",
-    "C:\OptimizedISO\scripts\Drivers",
-    "C:\OptimizedISO\scripts\Core",
-    "C:\OptimizedISO\scripts\Testing",
-    "C:\OptimizedISO\scripts\Host-Tools",
-    "C:\OptimizedISO\scripts\GUI",
-    "D:\OptimizedISO\scripts",
-    "D:\OptimizedISO\scripts\Modules",
-    "D:\OptimizedISO\scripts\Desktop-Helpers",
-    "D:\OptimizedISO\scripts\Drivers",
-    "D:\OptimizedISO\scripts\Core",
-    "D:\OptimizedISO\scripts\Testing",
-    "D:\OptimizedISO\scripts\Host-Tools",
-    "D:\OptimizedISO\scripts\GUI",
     (Join-Path $env:TEMP "romanOS_Universal"),
     (Join-Path $env:TEMP "romanOS_Universal\Modules"),
     (Join-Path $env:TEMP "romanOS_Universal\Desktop-Helpers"),
     (Join-Path $env:TEMP "romanOS_Universal\Drivers"),
     (Join-Path $env:TEMP "romanOS_Universal\Core"),
+    (Join-Path $env:TEMP "romanOS_Universal\Host-Tools"),
     (Join-Path $env:TEMP "romanOS_Universal\Testing")
 )
 if ($env:SystemDrive) {
@@ -250,7 +235,10 @@ if ($env:SystemDrive) {
         (Join-Path $env:SystemDrive "OptimizedISO\scripts\Modules"),
         (Join-Path $env:SystemDrive "OptimizedISO\scripts\Desktop-Helpers"),
         (Join-Path $env:SystemDrive "OptimizedISO\scripts\Drivers"),
-        (Join-Path $env:SystemDrive "OptimizedISO\scripts\Core")
+        (Join-Path $env:SystemDrive "OptimizedISO\scripts\Core"),
+        (Join-Path $env:SystemDrive "OptimizedISO\scripts\Testing"),
+        (Join-Path $env:SystemDrive "OptimizedISO\scripts\Host-Tools"),
+        (Join-Path $env:SystemDrive "OptimizedISO\scripts\GUI")
     )
 }
 if ($repoScriptsRoot -and (Test-Path $repoScriptsRoot)) {

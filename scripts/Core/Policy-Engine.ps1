@@ -7,7 +7,7 @@
     Define de forma centralizada todas las directivas de registro (GPO/MDM), paquetes
     AppX de debloat, servicios del sistema y parámetros de ajuste para la compilación
     de la ISO (autounattend.xml / DISM Servicing), la auditoría post-instalación
-    (PostInstall-Diagnostics.ps1) y la suite bajo demanda (romanOS-Toolkit.ps1).
+    (PostInstall-Diagnostics.ps1) y la suite bajo demanda (romanOS-ControlCenter.ps1).
 
     100% compatible con Windows PowerShell 5.1 (powershell.exe) y PowerShell 7+ (pwsh).
     Codificación estricta UTF-8 con BOM.

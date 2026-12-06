@@ -1,3 +1,23 @@
+## [2026-12-05T23:26:00-03:00] Saneamiento Quirúrgico Pre-Release (Paso 1) y Sincronización Completa con GitHub `origin/main` (Paso 2)
+
+- **Archivos Modificados:** `Lanzar-romanOS.ps1`, `scripts/GUI/romanOS-ControlCenter.ps1`, `scripts/Modules/Invoke-WindowsSecurityHardening.ps1`, `scripts/Modules/Win11-Debloat-v3-Adaptive.ps1`, `scripts/Core/Policy-Engine.ps1`, `MEMORY.md`.
+- **Hitos Logrados:**
+  - **Paso 1 (Saneamiento de 4 Defectos Empíricos — 100% PASS):**
+    1. `Lanzar-romanOS.ps1`: Añadida descarga de `scripts/Core/Get-HostTelemetry.ps1` (requerido por `UI-Engine.ps1` en modo Web 1-Liner) y eliminadas las rutas fijas `C:\OptimizedISO` / `D:\OptimizedISO`, manteniendo `0` bytes no-ASCII (Regla 4).
+    2. `scripts/Modules/Invoke-WindowsSecurityHardening.ps1`: Corregido el falso negativo de `TPM 2.0` en sesión estándar (`Medium IL`) mediante fallback de hardware `Get-PnpDevice -Class SecurityDevices` (en el host subió a `Status=OK`, `Módulo de plataforma segura 2.0`, `84/100`, `1` sola advertencia real: `Secure Boot = 0` en BIOS).
+    3. `scripts/GUI/romanOS-ControlCenter.ps1`: Erradicadas las 8 rutas hardcodeadas `C:\OptimizedISO` y `D:\OptimizedISO` en `Resolve-ToolScript` (`HARDCODED_C_OPTISO = 0`, Regla 20.1), delegando en `$env:SystemDrive` y `%TEMP%\romanOS_Universal`.
+    4. `scripts/Modules/Win11-Debloat-v3-Adaptive.ps1` y `scripts/Core/Policy-Engine.ps1`: Actualizadas las 6 referencias residuales del eliminado `romanOS-Toolkit.ps1` hacia `romanOS-ControlCenter.ps1` (`LEFTOVER_TOOLKIT = 0`).
+    5. Nota UAC (Regla 16): `.github/workflows/lint.yml` posee ACL NTFS exclusiva de `BUILTIN\Administradores` (`Acceso denegado` en `Medium IL`), por lo que queda documentado como `BLOQUEADO_POR_UAC` para su migración a `windows-latest` en consola elevada.
+  - **Certificación Local Completa (0 errores, BOM preservado automáticamente por `PLAN-0167`):**
+    - `Test-PreFlightEnvironment.ps1`: **100% PASS** (`98 PS1` UTF-8 BOM + `77 CMD/ASCII` No-BOM).
+    - `Invoke-RomanOSHarness.ps1`: **14 / 14 PASS (100%)**.
+    - `Test-FunctionalContracts.ps1`: **119 / 119 PASS (100%)**.
+    - `Test-OptimizedISO-v2.ps1`: **655 / 655 PASS (100%)**.
+  - **Paso 2 (Publicación en GitHub):** Commit atómico y `git push origin main` sincronizando los 17 commits acumulados con GitHub.
+- **Pendiente:** (1) Migrar `.github/workflows/lint.yml` a `windows-latest` con elevación UAC; (2) Ejecutar el Paso 3 (Certificación física L4 de `PLAN-0165`: ISO base oficial Windows 11 → Compilación → VM Hyper-V Gen2).
+
+---
+
 ## [2026-12-04T20:01:00-03:00] Optimización Integral del Entorno Antigravity 2.0: Blindaje Automático UTF-8 BOM, Hook Node.js PostToolUse (41.7x más rápido), Desduplicación de Reglas y Alineación MCP (PLAN-0167)
 
 - **Archivos Creados / Modificados en Repo:** `.editorconfig`, `.gitattributes`, `.vscode/settings.json` *(local)*, `.agents/hooks.json`, `.agents/scripts/post-tool-guard.js`, `.agents/plugins/romanos-core/plugin.json`, `.agents/AGENTS.md`, `.agents/GOVERNANCE-MATRIX.md`, `scripts/Testing/Test-PreFlightEnvironment.ps1`, `docs/plans/PLAN-0167-20261204-optimizacion-entorno-antigravity-hooks-bom-reglas-mcp.md`, `docs/plans/README.md`, `MEMORY.md`.

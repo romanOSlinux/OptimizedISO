@@ -82,8 +82,6 @@ if ($env:WINDIR) {
 }
 $baseDirs += "C:\Windows\Setup\Scripts"
 $baseDirs += (Get-Location).Path
-$baseDirs += "C:\OptimizedISO"
-$baseDirs += "D:\OptimizedISO"
 if ($env:SystemDrive) {
     $baseDirs += (Join-Path $env:SystemDrive "OptimizedISO")
 }
@@ -159,6 +157,7 @@ if ($executionMode -eq "Web-Remote-Bootstrap") {
             @{ Remote = "$RepoUrl/scripts/Core/Hardware-Engine.ps1"; Local = (Join-Path $coreDir "Hardware-Engine.ps1") },
             @{ Remote = "$RepoUrl/scripts/Core/UI-Engine.ps1"; Local = (Join-Path $tempDir "UI-Engine.ps1") },
             @{ Remote = "$RepoUrl/scripts/Core/UI-Engine.ps1"; Local = (Join-Path $coreDir "UI-Engine.ps1") },
+            @{ Remote = "$RepoUrl/scripts/Core/Get-HostTelemetry.ps1"; Local = (Join-Path $coreDir "Get-HostTelemetry.ps1") },
             @{ Remote = "$RepoUrl/scripts/GUI/romanOS-ControlCenter.ps1"; Local = (Join-Path $tempDir "romanOS-ControlCenter.ps1") },
             @{ Remote = "$RepoUrl/scripts/Modules/Desktop-Helpers.ps1"; Local = (Join-Path $modulesDir "Desktop-Helpers.ps1") },
             @{ Remote = "$RepoUrl/scripts/Modules/Win11-Network-Diagnostics-Optimizer.ps1"; Local = (Join-Path $modulesDir "Win11-Network-Diagnostics-Optimizer.ps1") },

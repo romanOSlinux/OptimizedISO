@@ -240,7 +240,7 @@ function Invoke-SecurityAuditEngine {
         Add-AuditItem -Category "Kernel & Firmware" -Name "Secure Boot (UEFI)" -CurrentValue $(if ($sbReg -eq 1) { "Habilitado" } else { "Deshabilitado/No UEFI" }) -RecommendedValue "Habilitado" -Status $status -Description "Estado de Secure Boot en registro." -GamingImpact "Requerido por anti-cheats."
     }
 
-    # TPM 2.0
+    # TPM 2.0 (Consulta elevada via Get-Tpm + fallback PnP SecurityDevices en sesion estandar Medium IL)
     try {
         $tpm = Get-Tpm -ErrorAction SilentlyContinue
         if ($tpm -and $tpm.TpmPresent) {
@@ -248,10 +248,16 @@ function Invoke-SecurityAuditEngine {
             $status = if ($tpm.TpmReady) { "OK" } else { "WARN" }
             Add-AuditItem -Category "Kernel & Firmware" -Name "Modulo TPM 2.0" -CurrentValue $tpmReady -RecommendedValue "Presente y Listo" -Status $status -Description "Procesador criptografico para aislamiento de claves." -GamingImpact "Cero impacto en FPS. Requerido para Windows 11 y anti-cheats."
         } else {
-            Add-AuditItem -Category "Kernel & Firmware" -Name "Modulo TPM 2.0" -CurrentValue "No detectado" -RecommendedValue "Presente" -Status "WARN" -Description "TPM 2.0 no disponible o deshabilitado en BIOS." -GamingImpact "Requerido por ciertos juegos competitivos."
+            $tpmPnp = @(Get-PnpDevice -Class SecurityDevices -ErrorAction SilentlyContinue | Where-Object { $_.FriendlyName -match 'TPM|plataforma segura|Trusted Platform' -and $_.Status -eq 'OK' })
+            if ($tpmPnp.Count -gt 0) {
+                $tpmDevName = $tpmPnp[0].FriendlyName
+                Add-AuditItem -Category "Kernel & Firmware" -Name "Modulo TPM 2.0" -CurrentValue "Presente y Activo ($tpmDevName)" -RecommendedValue "Presente y Listo" -Status "OK" -Description "Procesador criptografico verificado en hardware PnP (detalle TBS completo requiere UAC)." -GamingImpact "Cero impacto en FPS. Requerido para Windows 11 y anti-cheats."
+            } else {
+                Add-AuditItem -Category "Kernel & Firmware" -Name "Modulo TPM 2.0" -CurrentValue "No detectado" -RecommendedValue "Presente" -Status "WARN" -Description "TPM 2.0 no disponible o deshabilitado en BIOS." -GamingImpact "Requerido por ciertos juegos competitivos."
+            }
         }
     } catch {
-        Add-AuditItem -Category "Kernel & Firmware" -Name "Modulo TPM 2.0" -CurrentValue "No consultable" -RecommendedValue "Presente" -Status "INFO" -Description "No se pudo consultar estado de TPM." -GamingImpact "Informativo."
+        Add-AuditItem -Category "Kernel & Firmware" -Name "Modulo TPM 2.0" -CurrentValue "No consultable ($($_.Exception.Message))" -RecommendedValue "Presente" -Status "INFO" -Description "No se pudo consultar estado de TPM." -GamingImpact "Informativo."
     }
 
     # VBS / DeviceGuard
