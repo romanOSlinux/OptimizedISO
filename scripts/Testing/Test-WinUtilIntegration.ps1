@@ -44,7 +44,7 @@ Write-Host " Fecha: $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') | Runtime: Windows
 # ----------------------------------------------------------------------
 Write-Host ">>> [1/4] Verificando Encodings y Sintaxis AST..." -ForegroundColor Yellow
 
-$peFile = "$PSScriptRoot\..\Core\Policy-Engine.ps1"
+$peFile = "$PSScriptRoot\..\Core\RomanOS.Policy.ps1"
 $netFile = "$PSScriptRoot\..\Modules\Win11-Network-Diagnostics-Optimizer.ps1"
 $deployFile = "$PSScriptRoot\..\Modules\Deploy-AppProfiles.ps1"
 $catFile = "$PSScriptRoot\..\Core\App-Profiles-Catalog.json"

@@ -53,7 +53,7 @@ if (-not (Test-Path (Join-Path $repoRoot "scripts"))) {
     $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 }
 
-$corePolicyEngine = Join-Path $repoRoot "scripts\Core\Policy-Engine.ps1"
+$corePolicyEngine = Join-Path $repoRoot "scripts\Core\RomanOS.Policy.ps1"
 $moduleHelpers    = Join-Path $repoRoot "scripts\Modules\Desktop-Helpers.ps1"
 $helpersDir       = Join-Path $repoRoot "scripts\Desktop-Helpers"
 

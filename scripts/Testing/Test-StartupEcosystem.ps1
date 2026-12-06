@@ -92,7 +92,7 @@ Assert-Test -Title "Parser AST de Optimize-StartupEcosystem.ps1 sin errores sint
 # -----------------------------------------------------------------------------
 Write-Host "`n>>> [2/3] Verificando Catalogos SSOT y Exportacion Unattend (Policy-Engine)..." -ForegroundColor Cyan
 
-$policyEnginePath = Join-Path $repoRoot "scripts\Core\Policy-Engine.ps1"
+$policyEnginePath = Join-Path $repoRoot "scripts\Core\RomanOS.Policy.ps1"
 . $policyEnginePath
 
 $demandServices = Get-RomanOSDemandServices

@@ -214,9 +214,9 @@ if ($Fast) {
 Write-Host "`n>>> [TIER 2] Validación SSOT de Políticas y Esquema autounattend.xml..." -ForegroundColor Cyan
 
 # 2.1 Carga e Integridad del Policy-Engine
-Assert-Harness "Tier2_SSOT_Schemas" "Integridad del Catálogo Maestro de Políticas (Policy-Engine.ps1)" {
-    $policyScript = Join-Path $repoRoot "scripts\Core\Policy-Engine.ps1"
-    if (-not (Test-Path $policyScript)) { throw "No se encuentra Policy-Engine.ps1" }
+Assert-Harness "Tier2_SSOT_Schemas" "Integridad del Catálogo Maestro de Políticas (RomanOS.Policy.ps1)" {
+    $policyScript = Join-Path $repoRoot "scripts\Core\RomanOS.Policy.ps1"
+    if (-not (Test-Path $policyScript)) { throw "No se encuentra RomanOS.Policy.ps1" }
     
     . $policyScript
     $policies = Get-RomanOSPolicies
@@ -318,7 +318,7 @@ Assert-Harness "Tier4_Security_AntiCheat" "Ejecución de Test-SecurityAndAntiChe
 }
 
 Assert-Harness "Tier4_Security_AntiCheat" "Invariante de Mitigaciones de Kernel (VulnerableDriverBlocklist y LSA)" {
-    $policyScript = Join-Path $repoRoot "scripts\Core\Policy-Engine.ps1"
+    $policyScript = Join-Path $repoRoot "scripts\Core\RomanOS.Policy.ps1"
     . $policyScript
     $policies = Get-RomanOSPolicies
     $vulnBlock = $policies | Where-Object { $_.ValueName -eq "VulnerableDriverBlocklistEnable" }

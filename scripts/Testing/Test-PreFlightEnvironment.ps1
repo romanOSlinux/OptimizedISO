@@ -135,7 +135,8 @@ $governanceDocs = @(
     @{ Name = "CONSTRAINTS.md"; Path = "CONSTRAINTS.md"; Desc = "Contrato Inmutable de Calidad (L1/L2/L3)" },
     @{ Name = "AGENTS.md"; Path = ".agents\AGENTS.md"; Desc = "Reglas Estrictas del Agente (Reglas 0 a 22)" },
     @{ Name = "GOVERNANCE-MATRIX.md"; Path = ".agents\GOVERNANCE-MATRIX.md"; Desc = "Matriz Operativa 6 Fases" },
-    @{ Name = "Policy-Engine.ps1"; Path = "scripts\Core\Policy-Engine.ps1"; Desc = "SSOT de Directivas y Registro" }
+    @{ Name = "RomanOS.Policy.ps1"; Path = "scripts\Core\RomanOS.Policy.ps1"; Desc = "SSOT de Directivas y Registro" },
+    @{ Name = "RomanOS.Locale.ps1"; Path = "scripts\Core\RomanOS.Locale.ps1"; Desc = "Motor Bilingue i18n (EN/ES)" }
 )
 
 foreach ($g in $governanceDocs) {

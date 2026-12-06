@@ -40,7 +40,7 @@ if (-not (Test-Path $projectRoot)) {
     $projectRoot = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 }
 
-$policyEnginePath = Join-Path $projectRoot "scripts\Core\Policy-Engine.ps1"
+$policyEnginePath = Join-Path $projectRoot "scripts\Core\RomanOS.Policy.ps1"
 $builderPath      = Join-Path $projectRoot "scripts\Builder\New-OptimizedWindowsISO-v2.ps1"
 $controlCenterPath = Join-Path $projectRoot "scripts\GUI\romanOS-ControlCenter.ps1"
 

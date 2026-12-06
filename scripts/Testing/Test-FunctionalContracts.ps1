@@ -274,7 +274,7 @@ if (Get-Command "Get-RomanOSDnsProfiles" -ErrorAction SilentlyContinue) {
         return ($dnsProfiles -and $dnsProfiles.Cloudflare -and $dnsProfiles.Quad9 -and $dnsProfiles.Google)
     }
 } else {
-    $pePath = Join-Path $coreDir "Policy-Engine.ps1"
+    $pePath = Join-Path $coreDir "RomanOS.Policy.ps1"
     if (Test-Path $pePath) {
         . $pePath
         $dnsProfiles = Get-RomanOSDnsProfiles
@@ -697,7 +697,7 @@ if (Test-Path $smbHelper) {
 # ==============================================================================
 Write-ContractHeader "CTR-27" "Policy-Engine" "Catálogo SSOT de Directivas, Invariantes y Exportación Unattend"
 
-$policyEngineScript = Join-Path $coreDir "Policy-Engine.ps1"
+$policyEngineScript = Join-Path $coreDir "RomanOS.Policy.ps1"
 if (Test-Path $policyEngineScript) {
     . $policyEngineScript
     $policies = Get-RomanOSPolicies -Profile 1
@@ -735,7 +735,7 @@ if (Test-Path $policyEngineScript) {
 # ==============================================================================
 Write-ContractHeader "CTR-28" "Hardware-Engine" "Detección Adaptativa Multi-Hardware y Mocks Sintéticos de Scheduler"
 
-$hwEngineScript = Join-Path $coreDir "Hardware-Engine.ps1"
+$hwEngineScript = Join-Path $coreDir "RomanOS.Hardware.ps1"
 if (Test-Path $hwEngineScript) {
     . $hwEngineScript
     $hwProfile = Get-SystemHardwareProfile
@@ -1150,7 +1150,7 @@ if (Test-Path $recallHelper) {
     } -ExpectedState "Helper = Recall y Success = True" -DetailMessage "Estado: $($rcStatus.Status) | State: $($rcStatus.State)"
 
     # 3. Contrato de presencia en catálogo canónico DISM
-    . (Join-Path $coreDir "Policy-Engine.ps1")
+    . (Join-Path $coreDir "RomanOS.Policy.ps1")
     $dismCat = Get-RomanOSDismComponentsCatalog
     $dismRecall = $dismCat | Where-Object { $_.Id -eq "DISM_FEAT_RECALL" }
     Assert-Contract "Assert: DISM_FEAT_RECALL registrado canónicamente en Policy-Engine" {
@@ -1166,7 +1166,7 @@ if (Test-Path $recallHelper) {
 # ==============================================================================
 Write-ContractHeader "CTR-43" "Hardware-Engine & Storage" "Diagnóstico Forense de BypassIO y Mocks Sintéticos DirectStorage"
 
-$hwEngineFile = Join-Path $coreDir "Hardware-Engine.ps1"
+$hwEngineFile = Join-Path $coreDir "RomanOS.Hardware.ps1"
 if (Test-Path $hwEngineFile) {
     . $hwEngineFile
 
@@ -1311,9 +1311,9 @@ if (Test-Path $thermalModule) {
 # ==============================================================================
 Write-ContractHeader "CTR-46" "Core-Engines-SSOT" "Validación de Contratos Funcionales y Telemetría en Vivo de Motores Core (Lote 1)"
 
-$hwEnginePath = Join-Path $coreDir "Hardware-Engine.ps1"
-$wimLibPath   = Join-Path $coreDir "WimLib-Helper.ps1"
-$sysIntPath   = Join-Path $coreDir "Sysinternals-Helper.ps1"
+$hwEnginePath = Join-Path $coreDir "RomanOS.Hardware.ps1"
+$wimLibPath   = Join-Path $coreDir "RomanOS.WimLib.ps1"
+$sysIntPath   = Join-Path $coreDir "RomanOS.Sysinternals.ps1"
 
 if ((Test-Path $hwEnginePath) -and (Test-Path $wimLibPath) -and (Test-Path $sysIntPath)) {
     . $hwEnginePath
@@ -1623,7 +1623,7 @@ Assert-Contract "Assert: 100% de los módulos en scripts/Modules implementan for
 
 # 2. Función canónica Invoke-RomanOSPolicySync en Policy-Engine
 if (-not (Get-Command "Invoke-RomanOSPolicySync" -ErrorAction SilentlyContinue)) {
-    $polEngineScript = Join-Path $coreDir "Policy-Engine.ps1"
+    $polEngineScript = Join-Path $coreDir "RomanOS.Policy.ps1"
     if (Test-Path $polEngineScript) { . $polEngineScript }
 }
 $hasPolicySync = (Get-Command "Invoke-RomanOSPolicySync" -ErrorAction SilentlyContinue) -ne $null
@@ -1643,6 +1643,40 @@ $debloatHasSysResp0 = ($debloatContent -match "Set-Reg\s+`$mmProfileKey\s+'Syste
 Assert-Contract "Assert: Builder y Debloat no configuran SystemResponsiveness = 0 en conflicto con SSOT (10)" {
     return (-not $builderHasSysResp0 -and -not $debloatHasSysResp0)
 } -ExpectedState "Cero escrituras conflictivas de SystemResponsiveness=0" -DetailMessage "BuilderSysResp0: $builderHasSysResp0 | DebloatSysResp0: $debloatHasSysResp0"
+
+
+# ==============================================================================
+# CONTRATO 42: Capa Bilingue i18n (RomanOS.Locale.ps1 + locales/en-US & es-ES)
+# ==============================================================================
+Write-Host "`n>>> [CONTRATO 42] Capa Bilingue i18n (RomanOS.Locale.ps1 + locales/*.json)" -ForegroundColor Cyan
+
+$localeEnginePath = Join-Path $coreDir "RomanOS.Locale.ps1"
+Assert-Contract "Assert: RomanOS.Locale.ps1 existe en scripts/Core/" {
+    return (Test-Path -LiteralPath $localeEnginePath)
+} -ExpectedState "Archivo existente" -DetailMessage "Path: $localeEnginePath"
+
+if (Test-Path -LiteralPath $localeEnginePath) {
+    . $localeEnginePath
+
+    $parity = Test-RomanOSLocaleParity
+    Assert-Contract "Assert: Paridad 100% de claves entre locales/en-US.json y locales/es-ES.json" {
+        return ($parity.IsValid -and $parity.BaseKeyCount -ge 50)
+    } -ExpectedState "0 claves faltantes o huerfanas (>= 50 claves)" -DetailMessage "EN: $($parity.BaseKeyCount) | ES: $($parity.EsKeyCount) | Missing: $($parity.MissingInEs.Count) | Extra: $($parity.ExtraInEs.Count)"
+
+    $null = Set-RomanOSLocale -Language 'en-US'
+    $enTitle = Get-RomanOSText -Key 'controlCenter.cards.gameModeActivate'
+    $null = Set-RomanOSLocale -Language 'es-ES'
+    $esTitle = Get-RomanOSText -Key 'controlCenter.cards.gameModeActivate'
+
+    Assert-Contract "Assert: Cambio dinamico en vivo EN <-> ES resuelve cadenas distintas y no vacias" {
+        return (-not [string]::IsNullOrWhiteSpace($enTitle) -and -not [string]::IsNullOrWhiteSpace($esTitle) -and ($enTitle -ne $esTitle))
+    } -ExpectedState "EN != ES no vacios" -DetailMessage "EN='$enTitle' | ES='$esTitle'"
+
+    $localeNonAscii = [System.IO.File]::ReadAllBytes($localeEnginePath) | Select-Object -Skip 3 | Where-Object { $_ -gt 127 }
+    Assert-Contract "Assert: RomanOS.Locale.ps1 es 100% Ingles ASCII puro (0 bytes > 127 tras BOM)" {
+        return (@($localeNonAscii).Count -eq 0)
+    } -ExpectedState "0 bytes no-ASCII" -DetailMessage "Non-ASCII bytes: $(@($localeNonAscii).Count)"
+}
 
 
 # ==============================================================================

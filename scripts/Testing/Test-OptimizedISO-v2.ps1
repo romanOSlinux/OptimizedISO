@@ -314,8 +314,8 @@ $loadedCount = 0
 $loadErrors  = 0
 
 $uiCandidates = @(
-    (Join-Path $projectRootDir 'scripts\Core\UI-Engine.ps1'),
-    (Join-Path (Split-Path $TargetScript -Parent) '..\Core\UI-Engine.ps1')
+    (Join-Path $projectRootDir 'scripts\Core\RomanOS.UI.ps1'),
+    (Join-Path (Split-Path $TargetScript -Parent) '..\Core\RomanOS.UI.ps1')
 )
 $UIEngine = $uiCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
 $scriptsToLoad = @($UIEngine, $TargetScript)
@@ -885,7 +885,7 @@ Assert-True "PLAN-0019: SetupComplete configura plan Equilibrado para Perfil 3" 
 
 # Test 7: Arquitectura Unificada y Ecosistema Integral SSOT (PLAN-0022)
 Write-HarnessHeader2 "Test 7: Validacion de Arquitectura Unificada (Policy-Engine y Sincronizacion SSOT)"
-$policyEnginePath = Join-Path (Split-Path $PSScriptRoot -Parent) "Core\Policy-Engine.ps1"
+$policyEnginePath = Join-Path (Split-Path $PSScriptRoot -Parent) "Core\RomanOS.Policy.ps1"
 Assert-FileExists "PLAN-0022: Policy-Engine.ps1 existe en scripts/Core" $policyEnginePath
 
 # Dot-source de Policy-Engine para pruebas de contrato
@@ -1312,7 +1312,7 @@ Assert-True "PLAN-0115: Builder inyecta SetAutoRestartRequiredNotificationDismis
 Assert-True "PLAN-0115: Builder inyecta SetEngagedRestartTransitionSchedule en SOFTWARE hive" ([bool]($v2FreshContent57 -match "Name\s*=\s*`"SetEngagedRestartTransitionSchedule`""))
 
 # 3. Validar registro de POL_CHAT_ICON en Policy-Engine.ps1
-$policyEnginePath57 = Join-Path (Split-Path $PSScriptRoot -Parent) "Core\Policy-Engine.ps1"
+$policyEnginePath57 = Join-Path (Split-Path $PSScriptRoot -Parent) "Core\RomanOS.Policy.ps1"
 $peContent57 = Get-Content $policyEnginePath57 -Raw
 Assert-True "PLAN-0057: Policy-Engine registra directiva POL_CHAT_ICON" ([bool]($peContent57 -match 'Id\s*=\s*"POL_CHAT_ICON"'))
 
@@ -1343,7 +1343,7 @@ $memTrimAst = [System.Management.Automation.Language.Parser]::ParseFile($memTrim
 Assert-Equal "PLAN-0058: Optimize-ProcessMemory.ps1 no tiene errores de sintaxis AST" $memTrimErrs.Count 0
 
 # 2. Validar registro de POL_SEARCH_ALLOW_CLOUD y POL_SEARCH_ALLOW_LOCATION en Policy-Engine.ps1
-$policyEnginePath58 = Join-Path (Split-Path $PSScriptRoot -Parent) "Core\Policy-Engine.ps1"
+$policyEnginePath58 = Join-Path (Split-Path $PSScriptRoot -Parent) "Core\RomanOS.Policy.ps1"
 $peContent58 = Get-Content $policyEnginePath58 -Raw
 Assert-True "PLAN-0058: Policy-Engine registra directiva POL_SEARCH_ALLOW_CLOUD" ([bool]($peContent58 -match 'Id\s*=\s*"POL_SEARCH_ALLOW_CLOUD"'))
 Assert-True "PLAN-0058: Policy-Engine registra directiva POL_SEARCH_ALLOW_LOCATION" ([bool]($peContent58 -match 'Id\s*=\s*"POL_SEARCH_ALLOW_LOCATION"'))
@@ -1373,7 +1373,7 @@ Assert-True "PLAN-0058: Audit-FreshInstallFootprint diferencia instancias de Web
 Write-HarnessHeader2 "PLAN-0059: Windows Update On-Demand para Perfiles Gaming y Hardcore"
 
 # 1. Validar registro de politicas AU en Policy-Engine.ps1
-$policyEnginePath59 = Join-Path (Split-Path $PSScriptRoot -Parent) "Core\Policy-Engine.ps1"
+$policyEnginePath59 = Join-Path (Split-Path $PSScriptRoot -Parent) "Core\RomanOS.Policy.ps1"
 $peContent59 = Get-Content $policyEnginePath59 -Raw
 Assert-True "PLAN-0059: Policy-Engine registra directiva POL_WU_NO_AUTO_UPDATE" ([bool]($peContent59 -match 'Id\s*=\s*"POL_WU_NO_AUTO_UPDATE"'))
 Assert-True "PLAN-0059: Policy-Engine registra directiva POL_WU_AU_OPTIONS" ([bool]($peContent59 -match 'Id\s*=\s*"POL_WU_AU_OPTIONS"'))
@@ -1415,7 +1415,7 @@ Assert-True "PLAN-0059: Audit-FreshInstallFootprint.ps1 incluye NoAutoUpdate en 
 Write-HarnessHeader2 "PLAN-0060: Estabilidad de Actualizaciones Acumulativas y Bloqueo de Previews"
 
 # 1. Validar registro de politicas en Policy-Engine.ps1
-$policyEnginePath60 = Join-Path (Split-Path $PSScriptRoot -Parent) "Core\Policy-Engine.ps1"
+$policyEnginePath60 = Join-Path (Split-Path $PSScriptRoot -Parent) "Core\RomanOS.Policy.ps1"
 $peContent60 = Get-Content $policyEnginePath60 -Raw
 Assert-True "PLAN-0060: Policy-Engine registra directiva POL_WU_ALLOW_OPTIONAL_CONTENT" ([bool]($peContent60 -match 'Id\s*=\s*"POL_WU_ALLOW_OPTIONAL_CONTENT"'))
 Assert-True "PLAN-0060: Policy-Engine registra directiva POL_WU_CONTINUOUS_INNOVATION" ([bool]($peContent60 -match 'Id\s*=\s*"POL_WU_CONTINUOUS_INNOVATION"'))
@@ -2039,7 +2039,7 @@ Assert-True "PLAN-0144: Todos los .ps1 en Desktop-Helpers compilan sin errores A
 Assert-True "PLAN-0144: Todos los .ps1 resuelven Desktop-Helpers.ps1 en la carpeta local (`$scriptRoot)" $allPs1HasResilientModule
 
 # 3. Consulta de Estado en Vivo (Live State) en Policy-Engine.ps1
-$pePath = Join-Path $PSScriptRoot "..\Core\Policy-Engine.ps1"
+$pePath = Join-Path $PSScriptRoot "..\Core\RomanOS.Policy.ps1"
 if (Test-Path $pePath) {
     . $pePath
 }

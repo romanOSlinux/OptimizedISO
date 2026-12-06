@@ -36,8 +36,8 @@ if (-not (Test-Path (Join-Path $repoRoot ".agents"))) {
 $coreDir = Join-Path $repoRoot "scripts\Core"
 $storageScript = Join-Path $coreDir "Test-StorageStackBypassIO.ps1"
 $networkScript = Join-Path $coreDir "Test-NetworkOffloadsAndRSS.ps1"
-$policyEnginePath = Join-Path $coreDir "Policy-Engine.ps1"
-$hardwareEnginePath = Join-Path $coreDir "Hardware-Engine.ps1"
+$policyEnginePath = Join-Path $coreDir "RomanOS.Policy.ps1"
+$hardwareEnginePath = Join-Path $coreDir "RomanOS.Hardware.ps1"
 
 $allPassed = $true
 $assertionsPassed = 0
