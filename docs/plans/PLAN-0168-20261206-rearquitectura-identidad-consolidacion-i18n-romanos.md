@@ -2,7 +2,7 @@
 
 - **ID:** `PLAN-0168`
 - **Fecha:** `2026-12-06`
-- **Estado:** `PENDIENTE` *(En revisión / aprobación del usuario — Cero scripts modificados todavía)*
+- **Estado:** `EN PROGRESO` *(Rama aislada `refactor/romanos-v4-architecture` activa — Fase 0 iniciada)*
 - **Rama Base:** `main` (`204d8ae`) → Ejecución aislada en rama `refactor/romanos-v4-architecture`
 - **Gobernanza:** `.agents/AGENTS.md` (Reglas 0–22) · `CONSTRAINTS.md` (L1–L4) · Skills `architecture-consolidation` y `ecosystem-sync`
 
