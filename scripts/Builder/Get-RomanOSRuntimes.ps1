@@ -28,7 +28,7 @@
 
 .EXAMPLE
     .\Get-EssentialRuntimes.ps1
-    .\Get-EssentialRuntimes.ps1 -DownloadDir "D:\OptimizedISO\scripts\Runtimes" -IncludeLegacy
+    .\Get-RomanOSRuntimes.ps1 -DestinationPath ".\Runtimes" -IncludeLegacy
     .\Get-EssentialRuntimes.ps1 -Force -SkipDirectX
 #>
 

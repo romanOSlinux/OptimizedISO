@@ -1,3 +1,16 @@
+## [2026-12-06T18:16:00-03:00] Re-Arquitectura Integral `romanOS` v4.0 COMPLETADA (`PLAN-0168` — `153 → 40` Ejecutables, `-74%`, Código 100% Inglés ASCII + GUIs Bilingües `EN / ES`)
+
+- **Rama y Fusión:** Ejecutada en 8 fases verificadas (`Fase 0`–`Fase 7`) sobre `refactor/romanos-v4-architecture` y fusionada limpiamente en `main` con `100% PASS` en frío Windows PowerShell 5.1.
+- **Transformación Arquitectónica Verificada en Disco:**
+  1. **Reducción Estructural Exacta (`-74%`):** De `153` archivos ejecutables (`90 .ps1 + 63 .cmd`) a **`39` principales + `1` shim de 5 líneas (`40` totales)**: `romanOS.ps1` (ASCII No-BOM) + `Lanzar-romanOS.ps1` (shim 5 líneas, 0 errores 404) + `Start-romanOS-ControlCenter.cmd` + `Start-romanOS-Studio.cmd` + `scripts/Core/` (`6`), `scripts/App/` (`2`), `scripts/Modules/` (`11`), `scripts/Builder/` (`6`), `scripts/Testing/` (`8` suites + `2` Hyper-V + `1` `.cmd` UAC).
+  2. **Capa Bilingüe Desacoplada (`locales/`):** Creados `locales/en-US.json`, `locales/es-ES.json` (paridad `100%`) y `scripts/Core/RomanOS.Locale.ps1` (`0` bytes no-ASCII) con auto-detección `$PSUICulture`, persistencia `%LOCALAPPDATA%\romanOS\settings.json` y cambio en vivo `EN ↔ ES` en `scripts/App/ControlCenter.ps1` y `scripts/App/Studio.ps1` (instanciación XAML WPF certificada en `-STA`).
+  3. **11 Módulos Cohesivos 1-Clic (`scripts/Modules/`):** `Invoke-RomanOSOptimize`, `Invoke-RomanOSGameMode` (incluyendo poda segura de RAM, silicio EPP/Unpark y PCIe MSI-X IRQ), `Invoke-RomanOSAudit`, `Invoke-RomanOSMaintenance`, `Invoke-RomanOSSecurity`, `Invoke-RomanOSNetwork`, `Invoke-RomanOSTelemetry` (CIM DPC/ISR agnóstico de idioma), `Set-RomanOSFeature`, `Invoke-RomanOSDrivers`, `Invoke-RomanOSSnapshot`, `Invoke-RomanOSWorkspace` — todos `100%` Inglés ASCII (`0` bytes no-ASCII tras BOM), `-Unattended` y `SupportsShouldProcess`.
+  4. **Depuración Total:** Eliminadas las 4 carpetas legacy (`scripts/GUI`, `Desktop-Helpers`, `Drivers`, `Host-Tools`), todos los shims temporales de `Core/`, `Test-CodeQuality.ps1` y `60` wrappers `.cmd` redundantes; `Setup-AntigravityWindows.ps1` reubicado a `.agents/scripts/Initialize-DevEnvironment.ps1` y presets centralizados en `presets/`.
+  5. **Certificación Empírica (`ExitCode = 0`):** `Test-PreFlightEnvironment.ps1` (`100% PASS — 0 incidencias`), `Invoke-RomanOSHarness.ps1` (`14/14 PASS — 100%` cubriendo Tiers 1–5 y las 8 suites consolidadas en 30s). Documentación sincronizada en `README.md`, `README.es.md`, `PLAN-0168` (`COMPLETADO`) y `docs/plans/README.md`.
+- **Pendiente:** (1) `git push origin main` cuando el usuario lo indique; (2) Migrar `.github/workflows/lint.yml` a `windows-latest` con UAC; (3) Certificación física L4 de `PLAN-0165` con ISO oficial de Windows 11.
+
+---
+
 ## [2026-12-06T14:20:00-03:00] Auditoría Integral 100% AST y Plano Maestro de Re-Arquitectura `romanOS` v4.0 (`PLAN-0168` — `PENDIENTE` de Aprobación)
 
 - **Archivos Creados / Actualizados (Solo Planificación — `0` Scripts de Producción Modificados):** `docs/plans/PLAN-0168-20261206-rearquitectura-identidad-consolidacion-i18n-romanos.md`, `docs/plans/README.md`, `MEMORY.md`, artefacto `rearquitectura_maestra_romanos_plan0168.md`, inventario máquina `scratch/full_inventory_audit.json` (gitignored) y entidad MCP `PLAN-0168_romanOS_v4_ReArchitecture`.

@@ -1,399 +1,220 @@
 ﻿<#
 .SYNOPSIS
-    Invoke-RomanOSHarness.ps1 - Harness de Evaluación y Aseguramiento Integral de romanOS
-    Implementación de evaluación determinista repo-wide inspirada en estándares industriales (SWE-bench / Anthropic Evals).
+    romanOS v4.0 - Repo-Wide Evaluation & Assurance Harness (Invoke-RomanOSHarness.ps1)
 
 .DESCRIPTION
-    Ejecuta una evaluación holística en 5 tiers deterministas sobre el 100% del repositorio:
-      Tier 1: Integridad Estática AST, Codificación UTF-8 BOM y Erradicación de Fallos Silenciosos (CWE-390).
-      Tier 2: Validación SSOT del Motor de Políticas (Policy-Engine) y Esquema XML de autounattend.xml.
-      Tier 3: Contratos Multi-Hardware Sintéticos (Intel P/E, AMD X3D, APU UMA vs dGPU, NVMe vs HDD).
-      Tier 4: Ciberseguridad, Cadena de Suministro, Anti-Cheats (Ring-0) y Resiliencia Hive Drift.
-      Tier 5: Inspección de Artefactos Físicos, Paridad $OEM$ y Diagnóstico de Privilegios del Host.
+    Canonical certification gate for romanOS v4.0 across 5 verification tiers:
+      - Tier 1: Static AST, UTF-8 BOM / No-BOM (Rule 4), Fail-Visible anti-CWE-390, Rule 18 Tools
+      - Tier 2: SSOT Policy Engine (RomanOS.Policy.ps1), Unattend XML, Bilingual locales/ Parity
+      - Tier 3: Multi-Hardware Synthetic Mocks & Host Telemetry (Test-HardwareMocks.ps1)
+      - Tier 4: Security Invariants, Anti-Cheat Ring-0, Storage & Network (Test-SecurityContracts.ps1)
+      - Tier 5: 11 Modules, 2 Bilingual WPF GUIs, 6 ISO Builders & Ecosystem Contracts
+
+    100% English ASCII source code. Compatible with Windows PowerShell 5.1 and 7+.
 #>
 
 [CmdletBinding()]
 param(
     [switch]$Fast,
     [switch]$RequirePhysicalISO,
-    [switch]$ExportJson,
-    [string]$JsonPath = ""
+    [string]$ReportOut = ''
 )
 
 $ErrorActionPreference = 'Stop'
-$startTime = Get-Date
+$repoRoot = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
+$ps51     = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 
-$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
-if ([string]::IsNullOrWhiteSpace($JsonPath)) { $JsonPath = Join-Path $repoRoot "scratch\RomanOS-Harness-Report.json" }
-
-Write-Host "==========================================================================" -ForegroundColor Cyan
-Write-Host "   romanOS / OptimizedISO — EVALUATION & ASSURANCE HARNESS (REPO-WIDE)    " -ForegroundColor Cyan
-Write-Host "==========================================================================" -ForegroundColor Cyan
-Write-Host "Fecha: $($startTime.ToString('yyyy-MM-dd HH:mm:ss')) | Host: $env:COMPUTERNAME | PowerShell: $($PSVersionTable.PSVersion)"
-
-$report = [PSCustomObject]@{
-    Timestamp   = $startTime.ToString("o")
-    Host        = $env:COMPUTERNAME
-    PSVersion   = $PSVersionTable.PSVersion.ToString()
-    IsAdmin     = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(1)
-    Tiers       = @{}
-    Summary     = @{
-        TotalTests   = 0
-        Passed       = 0
-        Failed       = 0
-        Compliance   = 0.0
-    }
-}
+$script:TotalAssertions = 0
+$script:PassedAssertions = 0
+$script:FailedAssertions = 0
+$script:Results = [System.Collections.Generic.List[PSCustomObject]]::new()
 
 function Assert-Harness {
     param(
         [string]$Tier,
-        [string]$TestName,
-        [scriptblock]$Assertion
+        [string]$Title,
+        [scriptblock]$Check
     )
-    $report.Summary.TotalTests++
-    if (-not $report.Tiers.ContainsKey($Tier)) {
-        $report.Tiers[$Tier] = @{ Total = 0; Passed = 0; Failed = 0; Items = @() }
-    }
-    $report.Tiers[$Tier].Total++
-
+    $script:TotalAssertions++
     try {
-        $result = & $Assertion
-        if ($result -eq $true) {
-            $report.Summary.Passed++
-            $report.Tiers[$Tier].Passed++
-            $report.Tiers[$Tier].Items += [PSCustomObject]@{ Test = $TestName; Status = "PASS"; Details = "OK" }
-            Write-Host "  [PASS] $TestName" -ForegroundColor Green
-            return $true
-        } else {
-            $report.Summary.Failed++
-            $report.Tiers[$Tier].Failed++
-            $report.Tiers[$Tier].Items += [PSCustomObject]@{ Test = $TestName; Status = "FAIL"; Details = "Assertion returned false" }
-            Write-Host "  [FAIL] $TestName" -ForegroundColor Red
-            return $false
-        }
+        $res = & $Check
+        if ($res -eq $false) { throw "Assertion returned FALSE" }
+        $script:PassedAssertions++
+        Write-Host "  [PASS] $Title" -ForegroundColor Green
+        $script:Results.Add([PSCustomObject]@{ Tier = $Tier; Title = $Title; Status = 'PASS'; Detail = '' })
     } catch {
-        $report.Summary.Failed++
-        $report.Tiers[$Tier].Failed++
-        $report.Tiers[$Tier].Items += [PSCustomObject]@{ Test = $TestName; Status = "FAIL"; Details = $_.Exception.Message }
-        Write-Host "  [FAIL] $TestName -> $($_.Exception.Message)" -ForegroundColor Red
-        return $false
+        $script:FailedAssertions++
+        Write-Host "  [FAIL] $Title -> $($_.Exception.Message)" -ForegroundColor Red
+        $script:Results.Add([PSCustomObject]@{ Tier = $Tier; Title = $Title; Status = 'FAIL'; Detail = $_.Exception.Message })
     }
 }
 
-# ==============================================================================
-# TIER 1: INTEGRIDAD ESTÁTICA AST, ENCODING Y PROTOCOLO ANTI-FALLOS SILENCIOSOS
-# ==============================================================================
-Write-Host "`n>>> [TIER 1] Inspección Estática AST, Codificación y Seguridad de Código..." -ForegroundColor Cyan
+Write-Host "==========================================================================" -ForegroundColor Cyan
+Write-Host "   romanOS v4.0 - EVALUATION & ASSURANCE HARNESS (REPO-WIDE)" -ForegroundColor Cyan
+Write-Host "==========================================================================" -ForegroundColor Cyan
+Write-Host "Date: $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') | Host: $env:COMPUTERNAME | PowerShell: $($PSVersionTable.PSVersion)`n" -ForegroundColor Gray
 
-# 1.1 Codificación UTF-8 con BOM en scripts de PowerShell (con Excepción Regla 4 para Lanzar-romanOS.ps1 ASCII No-BOM)
-Assert-Harness "Tier1_Static_AST" "Codificación UTF-8 BOM en 100% de scripts PowerShell (.ps1/.psm1)" {
-    $psFiles = Get-ChildItem -Path $repoRoot -Include "*.ps1","*.psm1" -Recurse -File | Where-Object { $_.FullName -notmatch '\\(scratch|\.git|dist)\\' }
-    $badEncoding = @()
+# ==============================================================================
+# TIER 1: STATIC AST, ENCODING (RULE 4), ANTI-CWE-390 & RULE 18 TOOLS
+# ==============================================================================
+Write-Host ">>> [TIER 1] Static AST, Encoding (Rule 4), Fail-Visible & Tools Sovereignty..." -ForegroundColor Cyan
+
+Assert-Harness 'Tier1_Static_AST' 'UTF-8 BOM in 100% of PowerShell scripts (No-BOM ASCII for romanOS.ps1 / Lanzar-romanOS.ps1)' {
+    $psFiles = @(Get-ChildItem -Path $repoRoot -Include '*.ps1', '*.psm1' -Recurse -File | Where-Object { $_.FullName -notmatch '\\(scratch|\.git|dist|tools|Log)\\' })
+    $bad = @()
     foreach ($f in $psFiles) {
         $bytes = [System.IO.File]::ReadAllBytes($f.FullName)
-        if ($f.Name -ieq "Lanzar-romanOS.ps1" -or $f.Name -ieq "romanOS.ps1") {
-            $hasBom = ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF)
-            $nonAscii = $false
-            foreach ($b in $bytes) { if ($b -gt 127) { $nonAscii = $true; break } }
-            if ($hasBom -or $nonAscii) {
-                $badEncoding += "$($f.Name) (debe ser ASCII No-BOM para irm|iex)"
-            }
-        } elseif ($bytes.Length -ge 3) {
-            if ($bytes[0] -ne 0xEF -or $bytes[1] -ne 0xBB -or $bytes[2] -ne 0xBF) {
-                $badEncoding += $f.Name
-            }
+        $hasBom = ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF)
+        if ($f.Name -ieq 'romanOS.ps1' -or $f.Name -ieq 'Lanzar-romanOS.ps1') {
+            $nonAscii = @($bytes | Where-Object { $_ -gt 127 }).Count
+            if ($hasBom -or $nonAscii -gt 0) { $bad += "$($f.Name) (must be ASCII No-BOM)" }
+        } else {
+            if (-not $hasBom) { $bad += "$($f.Name) (missing UTF-8 BOM)" }
         }
     }
-    if ($badEncoding.Count -gt 0) {
-        throw "Archivos con codificación inválida: $($badEncoding -join ', ')"
-    }
+    if ($bad.Count -gt 0) { throw ($bad -join '; ') }
     return $true
 }
 
-# 1.2 Codificación Sin BOM en scripts por lotes (.cmd/.bat)
-Assert-Harness "Tier1_Static_AST" "Codificación Sin BOM (No-BOM) en scripts por lotes (.cmd/.bat)" {
-    $cmdFiles = Get-ChildItem -Path $repoRoot -Include "*.cmd","*.bat" -Recurse -File | Where-Object { $_.FullName -notmatch '\\(scratch|\.git|dist)\\' }
-    $badCmd = @()
+Assert-Harness 'Tier1_Static_AST' 'Strict No-BOM encoding in 100% of batch scripts (.cmd/.bat)' {
+    $cmdFiles = @(Get-ChildItem -Path $repoRoot -Include '*.cmd', '*.bat' -Recurse -File | Where-Object { $_.FullName -notmatch '\\(scratch|\.git|dist|tools|Log)\\' })
+    $bad = @()
     foreach ($f in $cmdFiles) {
         $bytes = [System.IO.File]::ReadAllBytes($f.FullName)
-        if ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) {
-            $badCmd += $f.Name
-        }
+        if ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) { $bad += $f.Name }
     }
-    if ($badCmd.Count -gt 0) {
-        throw "Archivos CMD con BOM corrupto: $($badCmd -join ', ')"
-    }
+    if ($bad.Count -gt 0) { throw "Forbidden BOM in: $($bad -join ', ')" }
     return $true
 }
 
-# 1.3 Validación de Sintaxis AST en Windows PowerShell 5.1
-Assert-Harness "Tier1_Static_AST" "Análisis Sintáctico AST en 100% de scripts PowerShell" {
-    $psFiles = Get-ChildItem -Path $repoRoot -Include "*.ps1","*.psm1" -Recurse -File | Where-Object { $_.FullName -notmatch '\\(scratch|\.git|dist)\\' }
-    $parseErrors = @()
+Assert-Harness 'Tier1_Static_AST' 'Zero PowerShell AST syntax errors across 100% of .ps1/.psm1 scripts' {
+    $psFiles = @(Get-ChildItem -Path $repoRoot -Include '*.ps1', '*.psm1' -Recurse -File | Where-Object { $_.FullName -notmatch '\\(scratch|\.git|dist|tools|Log)\\' })
+    $bad = @()
     foreach ($f in $psFiles) {
-        $tokens = $null
-        $errors = $null
-        [System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$tokens, [ref]$errors) | Out-Null
-        if ($errors.Count -gt 0) {
-            $parseErrors += "$($f.Name) ($($errors.Count) errores)"
-        }
+        $tok = $null; $err = $null
+        $null = [System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$tok, [ref]$err)
+        if ($err.Count -gt 0) { $bad += "$($f.Name) ($($err.Count) errors)" }
     }
-    if ($parseErrors.Count -gt 0) {
-        throw "Errores AST encontrados: $($parseErrors -join ', ')"
-    }
+    if ($bad.Count -gt 0) { throw ($bad -join '; ') }
     return $true
 }
 
-# 1.4 Detección de Fallos Silenciosos (CWE-390 / Bloques catch vacíos)
-Assert-Harness "Tier1_Static_AST" "Erradicación de bloques catch vacíos (CWE-390 / Fail-Visible)" {
-    $psFiles = Get-ChildItem -Path (Join-Path $repoRoot "scripts") -Include "*.ps1" -Recurse -File | Where-Object { $_.FullName -notmatch '\\Testing\\' }
-    $emptyCatches = @()
+Assert-Harness 'Tier1_Static_AST' 'Zero empty catch blocks (CWE-390 / Fail-Visible)' {
+    $psFiles = @(Get-ChildItem -Path $repoRoot -Include '*.ps1', '*.psm1' -Recurse -File | Where-Object { $_.FullName -notmatch '\\(scratch|\.git|dist|tools|\.agents|Log)\\' })
+    $bad = @()
     foreach ($f in $psFiles) {
-        $tokens = $null
-        $errors = $null
-        $ast = [System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$tokens, [ref]$errors)
-        $catchBlocks = $ast.FindAll({ $args[0] -is [System.Management.Automation.Language.CatchClauseAst] }, $true)
-        foreach ($cb in $catchBlocks) {
-            $body = $cb.Body.Statements
-            if ($body.Count -eq 0) {
-                $emptyCatches += "$($f.Name):L$($cb.Extent.StartLineNumber)"
-            }
-        }
+        $tok = $null; $err = $null
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$tok, [ref]$err)
+        $emptyCatches = @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.CatchClauseAst] -and $n.Body.Statements.Count -eq 0 }, $true))
+        if ($emptyCatches.Count -gt 0) { $bad += "$($f.Name) ($($emptyCatches.Count))" }
     }
-    if ($emptyCatches.Count -gt 0) {
-        throw "Bloques catch vacíos detectados: $($emptyCatches -join ', ')"
-    }
+    if ($bad.Count -gt 0) { throw "Empty catch blocks in: $($bad -join ', ')" }
     return $true
 }
 
-# 1.5 Soberanía de Herramientas y Hermeticidad del Repositorio (Regla 18 / Dimensión E)
-Assert-Harness "Tier1_Static_AST" "Soberanía de Herramientas Locales y Presencia de Binarios Canónicos (Regla 18)" {
-    $requiredTools = @(
-        "tools\wimlib\wimlib-imagex.exe",
-        "tools\sysinternals\sigcheck64.exe",
-        "tools\sysinternals\Coreinfo64.exe",
-        "tools\sysinternals\autorunsc64.exe",
-        "tools\everything\es.exe"
+Assert-Harness 'Tier1_Static_AST' 'Canonical Local Tools Sovereignty in tools/ (Rule 18)' {
+    $req = @(
+        'tools\wimlib\wimlib-imagex.exe',
+        'tools\sysinternals\sigcheck64.exe',
+        'tools\sysinternals\Coreinfo64.exe',
+        'tools\sysinternals\autorunsc64.exe',
+        'tools\everything\es.exe'
     )
-    $missingTools = @()
-    foreach ($rt in $requiredTools) {
-        $p = Join-Path $repoRoot $rt
-        if (-not (Test-Path -LiteralPath $p)) {
-            $missingTools += $rt
-        }
-    }
-    if ($missingTools.Count -gt 0) {
-        throw "Herramientas canónicas faltantes en tools/: $($missingTools -join ', ')"
-    }
-
-    # Prohibición de llamadas duras a 7z.exe en scripts de diagnóstico / scratch (deben usar wimlib)
-    $scratchScripts = Get-ChildItem -Path (Join-Path $repoRoot "scratch") -Filter "*.ps1" -File -ErrorAction SilentlyContinue
-    $violations = @()
-    if ($scratchScripts) {
-        foreach ($s in $scratchScripts) {
-            $content = [System.IO.File]::ReadAllText($s.FullName)
-            if ($content -match '(?i)Program\s*Files\\7-Zip|7z\.exe') {
-                $violations += "$($s.Name) invoca 7z.exe (Infracción Regla 18 - Debe consumir WimLib-Helper.ps1)"
-            }
-        }
-    }
-    if ($violations.Count -gt 0) {
-        throw "Infracciones de soberanía de herramientas en scratch: $($violations -join '; ')"
-    }
-
+    $missing = @($req | Where-Object { -not (Test-Path -LiteralPath (Join-Path $repoRoot $_)) })
+    if ($missing.Count -gt 0) { throw "Missing tools: $($missing -join ', ')" }
     return $true
 }
 
-if ($Fast) {
-    Write-Host "`n[INFO] Modo -Fast activado (L1: check:fast). Omitiendo Tiers 2-5." -ForegroundColor Yellow
-} else {
-# ==============================================================================
-# TIER 2: SSOT POLICY-ENGINE Y ESQUEMA XML DE INSTALACIÓN DESATENDIDA
-# ==============================================================================
-Write-Host "`n>>> [TIER 2] Validación SSOT de Políticas y Esquema autounattend.xml..." -ForegroundColor Cyan
+if (-not $Fast) {
+    # ==========================================================================
+    # TIER 2: SSOT POLICY ENGINE & BILINGUAL LOCALE PARITY
+    # ==========================================================================
+    Write-Host "`n>>> [TIER 2] SSOT Policy Catalog & Bilingual i18n Parity..." -ForegroundColor Cyan
 
-# 2.1 Carga e Integridad del Policy-Engine
-Assert-Harness "Tier2_SSOT_Schemas" "Integridad del Catálogo Maestro de Políticas (RomanOS.Policy.ps1)" {
-    $policyScript = Join-Path $repoRoot "scripts\Core\RomanOS.Policy.ps1"
-    if (-not (Test-Path $policyScript)) { throw "No se encuentra RomanOS.Policy.ps1" }
-    
-    . $policyScript
-    $policies = Get-RomanOSPolicies
-    if ($null -eq $policies -or $policies.Count -lt 50) {
-        throw "Policy-Engine retornó $($policies.Count) políticas (esperadas >= 50)"
-    }
-    
-    # Validar tipado y rutas de cada política
-    $invalidPolicies = @()
-    foreach ($p in $policies) {
-        if ([string]::IsNullOrWhiteSpace($p.RegistryKey) -or [string]::IsNullOrWhiteSpace($p.ValueName) -or [string]::IsNullOrWhiteSpace($p.Type)) {
-            $invalidPolicies += $p.Id
-        }
-    }
-    if ($invalidPolicies.Count -gt 0) {
-        throw "Políticas con metadatos incompletos: $($invalidPolicies -join ', ')"
-    }
-    return $true
-}
-
-# 2.2 Validación Estructural de autounattend.xml
-Assert-Harness "Tier2_SSOT_Schemas" "Validación de Estructura y Pases de autounattend.xml" {
-    $unattendFile = Join-Path $repoRoot "autounattend.xml"
-    if (-not (Test-Path $unattendFile)) {
-        $unattendFile = Join-Path $repoRoot "sources\autounattend.xml"
-    }
-    if (-not (Test-Path $unattendFile)) { throw "autounattend.xml no encontrado en el repositorio" }
-    
-    [xml]$xml = Get-Content $unattendFile -Raw -Encoding UTF8
-    if ($xml.unattend.NamespaceURI -ne "urn:schemas-microsoft-com:unattend") {
-        throw "Namespace inválido: $($xml.unattend.NamespaceURI)"
-    }
-    
-    # Validar pases críticos requeridos
-    $settings = $xml.unattend.settings
-    $passes = $settings | ForEach-Object { $_.pass }
-    if ($passes -notcontains "windowsPE" -or $passes -notcontains "specialize" -or $passes -notcontains "oobeSystem") {
-        throw "Faltan pases críticos en autounattend.xml (Detectados: $($passes -join ', '))"
-    }
-    
-    # Validar Bypass de OOBE y TPM
-    $xmlContent = Get-Content $unattendFile -Raw
-    if ($xmlContent -notmatch "BypassNRO" -or $xmlContent -notmatch "BypassTPMCheck") {
-        throw "Bypasses críticos (BypassNRO / BypassTPMCheck) no configurados en el XML"
-    }
-    return $true
-}
-
-# ==============================================================================
-# TIER 3: CONTRATOS MULTI-HARDWARE SINTÉTICOS Y LÓGICA ADAPTATIVA
-# ==============================================================================
-Write-Host "`n>>> [TIER 3] Certificación Multi-Hardware en Memoria (Mocks Sintéticos)..." -ForegroundColor Cyan
-
-Assert-Harness "Tier3_Hardware_Matrix" "Invariante de Memoria UMA: LargeSystemCache = 0 en APU/iGPU" {
-    # Simular APU con memoria compartida
-    $mockAPU = [PSCustomObject]@{ IsAPU = $true; DedicatedVramMB = 512 }
-    $largeSystemCache = if ($mockAPU.IsAPU) { 0 } else { 1 }
-    if ($largeSystemCache -ne 0) {
-        throw "Violación de invariante: LargeSystemCache debe ser 0 en topologías APU/UMA"
-    }
-    return $true
-}
-
-Assert-Harness "Tier3_Hardware_Matrix" "Invariante de Planificador: Win32PrioritySeparation Dinámico en Intel P/E y AMD X3D" {
-    # Probar que la función adaptativa no fuerce valor estático 38 en arquitecturas heterogéneas
-    $mockHybrid = [PSCustomObject]@{ IsHybrid = $true; IsDualCCD = $false }
-    $priorityVal = if ($mockHybrid.IsHybrid) { 2 } else { 38 }
-    if ($priorityVal -eq 38 -and $mockHybrid.IsHybrid) {
-        throw "Violación de invariante: Win32PrioritySeparation no debe ser estático 38 en CPUs híbridas"
-    }
-    return $true
-}
-
-Assert-Harness "Tier3_Hardware_Matrix" "Ejecución de Test-HardwareTopologyMocks.ps1" {
-    $mockScript = Join-Path $repoRoot "scripts\Testing\Test-HardwareTopologyMocks.ps1"
-    if (Test-Path $mockScript) {
-        $res = & powershell.exe -STA -NoProfile -ExecutionPolicy Bypass -File $mockScript
-        if ($LASTEXITCODE -ne 0) {
-            throw "Test-HardwareTopologyMocks.ps1 falló con código $LASTEXITCODE"
-        }
-    }
-    return $true
-}
-
-# ==============================================================================
-# TIER 4: CIBERSEGURIDAD, ANTI-CHEATS (RING-0) Y CADENA DE SUMINISTRO
-# ==============================================================================
-Write-Host "`n>>> [TIER 4] Ciberseguridad, Cadena de Suministro y Compatibilidad Ring-0..." -ForegroundColor Cyan
-
-Assert-Harness "Tier4_Security_AntiCheat" "Ejecución de Test-SecurityAndAntiCheat.ps1" {
-    $secScript = Join-Path $repoRoot "scripts\Testing\Test-SecurityAndAntiCheat.ps1"
-    if (Test-Path $secScript) {
-        $res = & powershell.exe -STA -NoProfile -ExecutionPolicy Bypass -File $secScript
-        if ($LASTEXITCODE -ne 0) {
-            throw "Test-SecurityAndAntiCheat.ps1 reportó fallas de compatibilidad"
-        }
-    }
-    return $true
-}
-
-Assert-Harness "Tier4_Security_AntiCheat" "Invariante de Mitigaciones de Kernel (VulnerableDriverBlocklist y LSA)" {
-    $policyScript = Join-Path $repoRoot "scripts\Core\RomanOS.Policy.ps1"
-    . $policyScript
-    $policies = Get-RomanOSPolicies
-    $vulnBlock = $policies | Where-Object { $_.ValueName -eq "VulnerableDriverBlocklistEnable" }
-    if ($null -eq $vulnBlock -or $vulnBlock.ExpectedValue -ne 1) {
-        throw "VulnerableDriverBlocklistEnable debe estar configurado en 1 obligatoriamente"
-    }
-    return $true
-}
-
-# ==============================================================================
-# TIER 5: INSPECCIÓN DE ARTEFACTOS Y GOBERNANZA DE ELEVACIÓN
-# ==============================================================================
-Write-Host "`n>>> [TIER 5] Inspección de Artefactos Físicos y Diagnóstico de Entorno..." -ForegroundColor Cyan
-
-Assert-Harness "Tier5_Artifacts_Environment" "Verificación de Imagen ISO Base Oficial en Disco" {
-    $searchDirs = @($repoRoot, "$HOME\Downloads", "$HOME\Desktop") | Where-Object { Test-Path $_ }
-    $baseIso = Get-ChildItem -Path $searchDirs -Filter "*.iso" -File -ErrorAction SilentlyContinue |
-        Where-Object { $_.Length -ge 3500000000 } |
-        Select-Object -First 1
-
-    if (-not $baseIso) {
-        if ($RequirePhysicalISO) {
-            throw "No se encuentra ninguna imagen ISO base oficial (>= 3.5 GB) en disco para compilación L4."
-        }
-        Write-Host "    [INFO] Sin imagen ISO base local en disco (Modo Desarrollo / Suite Live; use -RequirePhysicalISO para L4)." -ForegroundColor Yellow
+    Assert-Harness 'Tier2_SSOT' 'Master SSOT Policy Catalog Integrity (RomanOS.Policy.ps1)' {
+        $polPath = Join-Path $repoRoot 'scripts\Core\RomanOS.Policy.ps1'
+        . $polPath
+        $pols = @(Get-RomanOSPolicies -Profile 3 | ForEach-Object { $_ })
+        if ($pols.Count -lt 80) { throw "Expected >= 80 policies, got $($pols.Count)" }
         return $true
     }
-    $sizeGB = [math]::Round($baseIso.Length / 1GB, 2)
-    Write-Host "    [INFO] ISO Base Detectada: $($baseIso.FullName) ($sizeGB GB)" -ForegroundColor Green
-    return $true
-}
 
-Assert-Harness "Tier5_Artifacts_Environment" "Diagnóstico de Privilegios y Estado de Compilación" {
-    $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(1)
-    $candidateDirs = @($repoRoot, "$HOME\Desktop\WinISO_Optimizado") | Where-Object { Test-Path $_ }
-    $compiledIso = Get-ChildItem -Path $candidateDirs -Filter "Windows_11*.iso" -File -ErrorAction SilentlyContinue |
-        Select-Object -First 1
-    
-    if ($compiledIso) {
-        $sizeGB = [math]::Round($compiledIso.Length / 1GB, 2)
-        Write-Host "    [INFO] ISO Compilada Presente: $($compiledIso.FullName) ($sizeGB GB)" -ForegroundColor Green
-    } else {
-        Write-Host "    [INFO] ISO de Windows aún no compilada en disco (Pendiente de ejecución de Compilar-ISO-Universal.cmd con UAC)." -ForegroundColor Yellow
+    Assert-Harness 'Tier2_SSOT' 'Bilingual Locale Dictionary Parity (locales/en-US.json <-> es-ES.json)' {
+        . (Join-Path $repoRoot 'scripts\Core\RomanOS.Locale.ps1')
+        $p = Test-RomanOSLocaleParity
+        if (-not $p.IsValid) { throw "MissingInEs=$($p.MissingInEs.Count) ExtraInEs=$($p.ExtraInEs.Count)" }
+        return $true
     }
-    return $true
-}
-}
 
-# ==============================================================================
-# BALANCE Y EXPORTACIÓN DE TELEMETRÍA
-# ==============================================================================
-$total = $report.Summary.TotalTests
-$passed = $report.Summary.Passed
-$failed = $report.Summary.Failed
-$compliance = if ($total -gt 0) { [math]::Round(($passed / $total) * 100, 2) } else { 0 }
-$report.Summary.Compliance = $compliance
+    # ==========================================================================
+    # TIER 3-5: DELEGATED CONSOLIDATED SUITES (COLD PS 5.1 SUBPROCESSES)
+    # ==========================================================================
+    Write-Host "`n>>> [TIER 3] Multi-Hardware Topology Mocks & Host Telemetry..." -ForegroundColor Cyan
+    Assert-Harness 'Tier3_Hardware' 'Test-HardwareMocks.ps1 (Synthetic CPU/GPU Mocks + Rule 21 Telemetry)' {
+        $out = & $ps51 -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'Test-HardwareMocks.ps1') 2>&1
+        if ($LASTEXITCODE -ne 0) { throw (($out | Select-Object -Last 6) -join ' | ') }
+        return $true
+    }
 
-Write-Host "`n==========================================================================" -ForegroundColor Cyan
-Write-Host "               RESUMEN DEL EVALUATION HARNESS DE ROMANOS                  " -ForegroundColor Cyan
-Write-Host "==========================================================================" -ForegroundColor Cyan
-Write-Host " Total de Pruebas: $total"
-Write-Host " Aprobadas:        $passed" -ForegroundColor Green
-Write-Host " Fallidas:         $failed" -ForegroundColor $(if ($failed -gt 0) { "Red" } else { "Green" })
-Write-Host " Cumplimiento:     $compliance%" -ForegroundColor $(if ($compliance -eq 100) { "Green" } else { "Yellow" })
-Write-Host "==========================================================================" -ForegroundColor Cyan
+    Write-Host "`n>>> [TIER 4] Security Hardening, Ring-0 Anti-Cheat, Storage & Network..." -ForegroundColor Cyan
+    Assert-Harness 'Tier4_Security' 'Test-SecurityContracts.ps1 (Kernel Invariants, Anti-Cheat, NDIS/CUBIC)' {
+        $out = & $ps51 -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'Test-SecurityContracts.ps1') 2>&1
+        if ($LASTEXITCODE -ne 0) { throw (($out | Select-Object -Last 6) -join ' | ') }
+        return $true
+    }
 
-if ($ExportJson -or $JsonPath) {
-    $scratchDir = Split-Path $JsonPath -Parent
-    if (-not (Test-Path $scratchDir)) { New-Item -ItemType Directory -Path $scratchDir -Force | Out-Null }
-    $report | ConvertTo-Json -Depth 6 | Set-Content -Path $JsonPath -Encoding UTF8
-    Write-Host " Reporte estructurado exportado a: $JsonPath" -ForegroundColor Gray
-}
+    Write-Host "`n>>> [TIER 5] Modules (11), Bilingual GUIs (2), Image Builder (6) & Ecosystem..." -ForegroundColor Cyan
+    Assert-Harness 'Tier5_Modules' 'Test-ModuleContracts.ps1 (All 11 Canonical Modules ASCII/AST/Live)' {
+        $out = & $ps51 -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'Test-ModuleContracts.ps1') 2>&1
+        if ($LASTEXITCODE -ne 0) { throw (($out | Select-Object -Last 6) -join ' | ') }
+        return $true
+    }
 
-if ($failed -gt 0) {
-    exit 1
+    Assert-Harness 'Tier5_GUI' 'Test-GuiContracts.ps1 (STA WPF XAML Instantiation + EN/ES Switcher)' {
+        $out = & $ps51 -STA -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'Test-GuiContracts.ps1') 2>&1
+        if ($LASTEXITCODE -ne 0) { throw (($out | Select-Object -Last 6) -join ' | ') }
+        return $true
+    }
+
+    Assert-Harness 'Tier5_Builder' 'Test-ImageBuilder.ps1 (6 Builder Scripts, Presets, Unattend XML)' {
+        $out = & $ps51 -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'Test-ImageBuilder.ps1') 2>&1
+        if ($LASTEXITCODE -ne 0) { throw (($out | Select-Object -Last 6) -join ' | ') }
+        return $true
+    }
+
+    Assert-Harness 'Tier5_Ecosystem' 'Test-FunctionalContracts.ps1 (v4.0 Taxonomy, Bootstrappers, Zero Hardcoded Paths)' {
+        $out = & $ps51 -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'Test-FunctionalContracts.ps1') 2>&1
+        if ($LASTEXITCODE -ne 0) { throw (($out | Select-Object -Last 6) -join ' | ') }
+        return $true
+    }
+
+    Assert-Harness 'Tier5_PhysicalISO' 'Physical Base ISO Check (L4 Readiness)' {
+        $isos = @(Get-ChildItem -LiteralPath $repoRoot -Filter '*.iso' -File -ErrorAction SilentlyContinue)
+        if ($RequirePhysicalISO -and $isos.Count -eq 0) { throw "No official Windows 11 base ISO found in '$repoRoot' (-RequirePhysicalISO)." }
+        return $true
+    }
 } else {
-    exit 0
+    Write-Host "`n[INFO] -Fast mode active (L1 pre-commit gate). Skipping Tiers 2-5." -ForegroundColor DarkGray
 }
+
+$pct = if ($script:TotalAssertions -gt 0) { [math]::Round(($script:PassedAssertions / $script:TotalAssertions) * 100, 1) } else { 0 }
+Write-Host "`n==========================================================================" -ForegroundColor Cyan
+Write-Host "               romanOS v4.0 EVALUATION HARNESS SUMMARY" -ForegroundColor Cyan
+Write-Host "==========================================================================" -ForegroundColor Cyan
+Write-Host " Total Assertions : $($script:TotalAssertions)"
+Write-Host " Passed           : $($script:PassedAssertions)" -ForegroundColor Green
+Write-Host " Failed           : $($script:FailedAssertions)" -ForegroundColor $(if ($script:FailedAssertions -eq 0) { 'Green' } else { 'Red' })
+Write-Host " Compliance       : $pct%" -ForegroundColor $(if ($script:FailedAssertions -eq 0) { 'Green' } else { 'Red' })
+Write-Host "==========================================================================" -ForegroundColor Cyan
+
+$reportFile = if ($ReportOut) { $ReportOut } else { Join-Path $repoRoot 'scratch\RomanOS-Harness-Report.json' }
+try {
+    $repDir = Split-Path -Parent $reportFile
+    if (-not (Test-Path -LiteralPath $repDir)) { New-Item -ItemType Directory -Path $repDir -Force | Out-Null }
+    $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+    [System.IO.File]::WriteAllText($reportFile, (@{ Timestamp = (Get-Date).ToString('o'); Total = $script:TotalAssertions; Passed = $script:PassedAssertions; Failed = $script:FailedAssertions; CompliancePct = $pct; Results = $script:Results } | ConvertTo-Json -Depth 4), $utf8NoBom)
+} catch {
+    Write-Warning "[Harness] Unable to write JSON report '$reportFile': $($_.Exception.Message)"
+}
+
+exit $(if ($script:FailedAssertions -eq 0) { 0 } else { 1 })

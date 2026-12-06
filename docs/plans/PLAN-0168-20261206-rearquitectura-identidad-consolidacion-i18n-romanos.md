@@ -2,7 +2,7 @@
 
 - **ID:** `PLAN-0168`
 - **Fecha:** `2026-12-06`
-- **Estado:** `EN PROGRESO` *(Rama aislada `refactor/romanos-v4-architecture` activa — Fase 0 iniciada)*
+- **Estado:** `COMPLETADO` *(Ejecutado en 8 fases verificadas sobre `refactor/romanos-v4-architecture` y fusionado a `main` con 100% PASS en PS 5.1)*
 - **Rama Base:** `main` (`204d8ae`) → Ejecución aislada en rama `refactor/romanos-v4-architecture`
 - **Gobernanza:** `.agents/AGENTS.md` (Reglas 0–22) · `CONSTRAINTS.md` (L1–L4) · Skills `architecture-consolidation` y `ecosystem-sync`
 
@@ -112,3 +112,13 @@ Si cualquier fase falla un contrato o presenta un bloqueo real, **se detiene inm
 6. **Fase 5 — `Builder/` Limpio y Entrada Raíz `romanOS.ps1`:** migrar los `6` scripts de `Builder/`, simplificar el motor de copia `$OEM$`/`WIM` a copia por carpetas (`Core/`, `Modules/`, `App/`, `locales/`), crear `romanOS.ps1` + shim `Lanzar-romanOS.ps1` y los `2` `.cmd` raíz.
 7. **Fase 6 — GUIs Bilingües (`App/ControlCenter.ps1` y `App/Studio.ps1`):** activar selector `EN / ES` en vivo respaldado por `locales/*.json` y despacho limpio a los `11` módulos y `6` builders.
 8. **Fase 7 — `Testing/` Consolidado (`10` scripts), Certificación Integral `100% PASS`, Documentación y Merge Final:** consolidar `Testing/`, retirar shims temporales de Fase 1, certificar en frío PS 5.1 (`Test-PreFlightEnvironment`, `Invoke-RomanOSHarness`, `Test-FunctionalContracts`, `Test-ImageBuilder`), actualizar `README.md` + `README.es.md` + `docs/USAGE.md`, marcar `PLAN-0168` `COMPLETADO` y fusionar a `main`.
+
+---
+
+## 5. Certificación Empírica Final (Cold Windows PowerShell 5.1)
+
+- **Inventario Final Verificado en Disco:** `37` `.ps1` (`36` principales + `1` shim `Lanzar-romanOS.ps1` de 5 líneas) + `3` `.cmd` = **`40` ejecutables totales** (reducción exacta del **`-74%`** desde `153`).
+- **Taxonomía Canónica:** `scripts/{App (2), Builder (6), Core (6), Modules (11), Testing (10 + 1 .cmd)}` + `locales/{en-US.json, es-ES.json}` + `presets/{Gaming, Workstation, Studio, Drivers-Manifest}.json`.
+- **Calidad de Código:** `11/11` módulos canónicos con `UTF-8 BOM`, **`0` bytes no-ASCII**, `0` errores AST, `0` bloques `catch {}` vacíos (verificado por AST `CatchClauseAst`), `0` rutas hardcodeadas `C:\OptimizedISO`.
+- **GUIs Bilingües (`-STA` WPF):** `scripts/App/ControlCenter.ps1` y `scripts/App/Studio.ps1` instanciadas en vivo mediante `[Windows.Markup.XamlReader]::Load` con selector `cmbLanguageSelector` (`EN ↔ ES`) y paridad `100%` en `locales/*.json`.
+- **Resultado del Arnés Integral:** `Test-PreFlightEnvironment.ps1` (**`100% PASS — 0 incidencias`**) + `Invoke-RomanOSHarness.ps1` (**`14/14 PASS — 100%`** en 30s cubriendo Tiers 1–5 y las 8 suites consolidadas).
