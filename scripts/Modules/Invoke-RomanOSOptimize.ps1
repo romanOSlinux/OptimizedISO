@@ -54,8 +54,9 @@ $ErrorActionPreference = 'Continue'
 # -Unattended suppresses interactive prompts only; -Quiet controls console output.
 $isSimulated = ($PSBoundParameters.ContainsKey('WhatIf') -or $WhatIfPreference)
 
-# Default to -All when no specific subsystem switch is selected
-if (-not ($All -or $Debloat -or $Browsers -or $Startup -or $Apps -or $ContextMenus)) {
+$script:ExplicitSubsystemSelected = ($All -or $Debloat -or $Browsers -or $Startup -or $Apps -or $ContextMenus)
+# Default to -All when unattended/audit or when no specific subsystem switch is selected in non-interactive runs
+if (-not $script:ExplicitSubsystemSelected -and ($Unattended -or $AuditOnly -or $Quiet -or $isSimulated)) {
     $All = $true
 }
 if ($All) {
@@ -608,6 +609,41 @@ if ($MyInvocation.InvocationName -ne '.') {
         Show-UnifiedBanner -Title 'romanOS SYSTEM OPTIMIZER' -Subtitle $(if ($AuditOnly) { 'Read-Only Compliance Audit' } else { "Unified 1-Click Optimization (Profile $Profile)" }) -ShowSystemInfo
     }
 
+    $isInteractiveWizard = (-not $script:ExplicitSubsystemSelected -and -not $Unattended -and -not $AuditOnly -and -not $Quiet -and -not $isSimulated)
+    if ($isInteractiveWizard) {
+        $choices = @(
+            [PSCustomObject]@{ Key = 'Debloat';      Subsystem = '1. SSOT Policy Sync & Safe AppX Debloat'; Description = 'Applies Windows 11 SSOT GPOs, removes safe consumer bloatware, preserves Store/Xbox/Anti-Cheat' },
+            [PSCustomObject]@{ Key = 'Browsers';     Subsystem = '2. Web Browsers GPO Optimization';        Description = 'Disables telemetry, bloat & background startup in Edge, Chrome, Brave, and Firefox' },
+            [PSCustomObject]@{ Key = 'Startup';      Subsystem = '3. Startup Ecosystem & Demand Services';  Description = 'Sets non-critical background services to Manual/Demand without breaking Windows features' },
+            [PSCustomObject]@{ Key = 'Apps';         Subsystem = '4. Gaming & Electron Apps Tuning';        Description = 'Optimizes Steam/Discord/Electron caches and verifies BAM invariant' },
+            [PSCustomObject]@{ Key = 'ContextMenus'; Subsystem = '5. Power-User Context Menus';             Description = 'Adds Terminal (Admin), SHA-256, Take Ownership, and Power shortcuts' }
+        )
+        $selected = $null
+        if (Get-Command 'Out-GridView' -ErrorAction SilentlyContinue) {
+            try {
+                $selected = @($choices | Out-GridView -Title 'romanOS Interactive Optimizer - Select subsystems to apply (Ctrl+Click, then OK)' -PassThru)
+            } catch {
+                Write-Warn "[Invoke-RomanOSOptimize] Out-GridView unavailable ($($_.Exception.Message)); falling back to console prompt."
+            }
+        }
+        if ($null -eq $selected) {
+            foreach ($c in $choices) { Write-Host "  [$($c.Key)] $($c.Subsystem) - $($c.Description)" -ForegroundColor White }
+            $ans = Read-Host "`n  Apply all 5 optimization subsystems now? [Y/N]"
+            if ($ans -match '^[YySs]') { $selected = $choices } else { $selected = @() }
+        }
+        if ($selected.Count -eq 0) {
+            Write-Warn 'No subsystems selected. Exiting without system modifications.'
+            if (-not [Console]::IsInputRedirected) { $null = Read-Host '  Press Enter to close' }
+            return
+        }
+        $keys = @($selected | ForEach-Object { $_.Key })
+        $Debloat      = ($keys -contains 'Debloat')
+        $Browsers     = ($keys -contains 'Browsers')
+        $Startup      = ($keys -contains 'Startup')
+        $Apps         = ($keys -contains 'Apps')
+        $ContextMenus = ($keys -contains 'ContextMenus')
+    }
+
     $report = [ordered]@{
         Mode         = if ($AuditOnly) { 'AuditOnly' } else { 'Apply' }
         Profile      = $Profile
@@ -652,6 +688,11 @@ if ($MyInvocation.InvocationName -ne '.') {
     $sw.Stop()
     $report['DurationSeconds'] = [math]::Round($sw.Elapsed.TotalSeconds, 2)
     $finalObj = [PSCustomObject]$report
+
+    if ($isInteractiveWizard -and -not [Console]::IsInputRedirected) {
+        Write-Host "`n  [OK] Interactive optimization finished in $($report['DurationSeconds'])s." -ForegroundColor Green
+        $null = Read-Host '  Press Enter to close'
+    }
 
     if ($PassThru) { return $finalObj }
 }

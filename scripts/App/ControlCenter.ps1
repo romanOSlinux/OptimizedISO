@@ -1466,18 +1466,16 @@ function Update-ControlCenterDnsState {
                 }
             }
 
-            if ($false) {
-                # Fallback nativo directo mediante Get-NetAdapter y Get-DnsClientServerAddress
-                $natAdapters = @(Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' })
-                if ($natAdapters.Count -gt 0) {
-                    $natActive = if ($defRoute) { $natAdapters | Where-Object { $_.ifIndex -eq $defRoute.InterfaceIndex } | Select-Object -First 1 } else { $null }
-                    if (-not $natActive) { $natActive = $natAdapters[0] }
-                    $natDns = Get-DnsClientServerAddress -InterfaceIndex $natActive.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue
-                    $dnsStr = if ($natDns -and $natDns.ServerAddresses) { $natDns.ServerAddresses -join ', ' } else { "DHCP Automatico" }
-                    $lbl.Text = "Activo ($dnsStr) en $($natActive.Name)"
-                } else {
-                    $lbl.Text = "No se detectaron adaptadores activos"
-                }
+            # Fallback nativo directo mediante Get-NetAdapter y Get-DnsClientServerAddress
+            $natAdapters = @(Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' })
+            if ($natAdapters.Count -gt 0) {
+                $natActive = if ($defRoute) { $natAdapters | Where-Object { $_.ifIndex -eq $defRoute.InterfaceIndex } | Select-Object -First 1 } else { $null }
+                if (-not $natActive) { $natActive = $natAdapters[0] }
+                $natDns = Get-DnsClientServerAddress -InterfaceIndex $natActive.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue
+                $dnsStr = if ($natDns -and $natDns.ServerAddresses) { $natDns.ServerAddresses -join ', ' } else { "DHCP Automatico" }
+                $lbl.Text = "Activo ($dnsStr) en $($natActive.Name)"
+            } else {
+                $lbl.Text = "No se detectaron adaptadores activos"
             }
         }
     } catch {
@@ -2160,7 +2158,13 @@ $window.FindName('btnOpenHelpersFolder').Add_Click({
     if (Test-Path $helpersDir) {
         Start-Process "explorer.exe" -ArgumentList "`"$helpersDir`""
     } else {
-        [System.Windows.MessageBox]::Show("Carpeta de Helpers no encontrada en el sistema.", "romanOS Control Center", [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Information)
+        $featTool = Resolve-ToolScript "Set-RomanOSFeature.ps1"
+        if ($featTool) {
+            Write-CCLog "Abriendo consola interactiva de Conmutadores de Funciones (Set-RomanOSFeature.ps1)..."
+            Start-Process -FilePath "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -ArgumentList "-STA -NoProfile -ExecutionPolicy Bypass -File `"$featTool`""
+        } else {
+            Start-Process "explorer.exe" -ArgumentList "`"$(Join-Path $repoScriptsRoot 'Modules')`""
+        }
     }
 })
 
@@ -2667,7 +2671,7 @@ $window.FindName('btnOptFirefox').Add_Click({
 })
 
 $window.FindName('btnSecurityAudit').Add_Click({
-    Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSSecurity.ps1" -Arguments "-Action Audit -Unattended" -TaskTitle "Auditoria de Seguridad y Hardening"
+    Invoke-ControlCenterTool -ScriptName "Invoke-RomanOSSecurity.ps1" -Arguments "-Action Audit -DesktopOutput -Unattended" -TaskTitle "Auditoria de Seguridad y Hardening"
 })
 
 $window.FindName('btnApplySafeHardening').Add_Click({
@@ -2990,7 +2994,7 @@ $window.Add_Closing({
 })
 
 Write-CCLog "Mostrando ventana principal de romanOS Control Center"
-[void]
+
 # ==============================================================================
 # LIVE BILINGUAL i18n SWITCHER (RomanOS.Locale.ps1 - EN / ES)
 # ==============================================================================
@@ -3017,12 +3021,14 @@ function Apply-RomanOSControlCenterLocale {
     }
 
     $btnMap = @{
-        'btnModeGame'        = 'controlCenter.cards.gameModeActivate'
-        'btnModeDev'         = 'controlCenter.cards.gameModeRestore'
-        'btnQuickAudit'      = 'controlCenter.cards.auditRun'
-        'btnQuickMaint'      = 'controlCenter.cards.maintenanceRun'
-        'btnSecAudit'        = 'controlCenter.cards.securityRun'
-        'btnNetOptimize'     = 'controlCenter.cards.networkRun'
+        'btnGameAggressive'        = 'controlCenter.cards.gameModeActivate'
+        'btnDevMode'               = 'controlCenter.cards.gameModeRestore'
+        'btnQuickAudit'            = 'controlCenter.cards.auditRun'
+        'btnRunMaintenanceExpress' = 'controlCenter.cards.maintenanceRun'
+        'btnSecurityAudit'         = 'controlCenter.cards.securityRun'
+        'btnOptimizeNetworkNagle'  = 'controlCenter.cards.networkRun'
+        'btnRestoreInitialState'   = 'common.restore'
+        'btnCancelProcess'         = 'common.cancel'
     }
     foreach ($bn in $btnMap.Keys) {
         $b = $window.FindName($bn)
@@ -3046,5 +3052,5 @@ if ($cmbLang -and (Get-Command 'Get-RomanOSCurrentLocale' -ErrorAction SilentlyC
         }
     })
 }
-$window.ShowDialog()
+[void]$window.ShowDialog()
 Write-CCLog "Sesion de romanOS Control Center finalizada"

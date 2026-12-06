@@ -200,6 +200,26 @@ if ($MyInvocation.InvocationName -ne '.') {
                 return
             }
             $inv = Get-RomanOSDriverStoreInventory
+            if (-not $Unattended -and -not $Force -and -not $isSimulated) {
+                Write-Host "=== romanOS DRIVERSTORE MAINTENANCE ===" -ForegroundColor Cyan
+                Write-Host "  Total Third-Party Drivers : $($inv.TotalDrivers)" -ForegroundColor White
+                Write-Host "  Obsolete Driver Candidates: $($inv.ObsoleteCandidates.Count)" -ForegroundColor Yellow
+                foreach ($c in $inv.ObsoleteCandidates) {
+                    Write-Host "    - $($c.PublishedName) | $($c.ClassName) | $($c.ProviderName) | v$($c.DriverVersion)" -ForegroundColor Gray
+                }
+                if ($inv.ObsoleteCandidates.Count -eq 0) {
+                    Write-Host "`n  [OK] DriverStore is already clean (0 obsolete duplicate packages)." -ForegroundColor Green
+                    if (-not [Console]::IsInputRedirected) { $null = Read-Host '  Press Enter to close' }
+                    if ($PassThru) { return [PSCustomObject]@{ Success = $true; Candidates = 0; RemovedCount = 0; FailedCount = 0 } }
+                    return
+                }
+                $confirm = Read-Host "`n  Confirm removal of $($inv.ObsoleteCandidates.Count) obsolete driver package(s)? [Y/N]"
+                if ($confirm -notmatch '^[YySs]') {
+                    Write-Host "  [i] Operation cancelled by user. Zero drivers removed." -ForegroundColor Yellow
+                    if (-not [Console]::IsInputRedirected) { $null = Read-Host '  Press Enter to close' }
+                    return
+                }
+            }
             $removed = 0; $failed = 0
             foreach ($cand in $inv.ObsoleteCandidates) {
                 if ($PSCmdlet.ShouldProcess($cand.PublishedName, "Remove obsolete driver $($cand.OriginalFileName) ($($cand.DriverVersion))")) {
@@ -208,6 +228,9 @@ if ($MyInvocation.InvocationName -ne '.') {
                 }
             }
             if (-not $Quiet) { Write-Host "  [OK] DriverStore cleanup finished: Removed=$removed | Protected/Skipped=$failed | Candidates=$($inv.ObsoleteCandidates.Count)" -ForegroundColor Green }
+            if (-not $Unattended -and -not $Force -and -not $isSimulated -and -not [Console]::IsInputRedirected) {
+                $null = Read-Host '  Press Enter to close'
+            }
             if ($PassThru) { return [PSCustomObject]@{ Success = $true; Candidates = $inv.ObsoleteCandidates.Count; RemovedCount = $removed; FailedCount = $failed } }
             return
         }

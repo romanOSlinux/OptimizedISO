@@ -71,26 +71,73 @@ function Get-RomanOSNetworkAudit {
     }
 }
 
-function Test-RomanOSDnsLatency {
+function Get-RomanOSCurrentDns {
     [CmdletBinding()]
     param()
+
+    $adapters = @(Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object { $_.HardwareInterface -eq $true -or $_.Status -eq 'Up' })
+    $profiles = if (Get-Command 'Get-RomanOSDnsProfiles' -ErrorAction SilentlyContinue) { @(Get-RomanOSDnsProfiles | ForEach-Object { $_ }) } else { @() }
+    $output = [System.Collections.Generic.List[PSCustomObject]]::new()
+
+    foreach ($a in $adapters) {
+        try {
+            $dns = Get-DnsClientServerAddress -InterfaceIndex $a.ifIndex -AddressFamily IPv4 -ErrorAction Stop
+            $servers = @($dns.ServerAddresses | Where-Object { $_ })
+            $matchedProfile = 'Custom / ISP'
+            if ($servers.Count -eq 0) {
+                $matchedProfile = 'DHCP Automatic'
+            } else {
+                foreach ($p in $profiles) {
+                    $pIp = if ($p.PrimaryIPv4) { $p.PrimaryIPv4 } elseif ($p.IPv4 -and $p.IPv4.Count -gt 0) { $p.IPv4[0] } else { $null }
+                    if ($pIp -and ($servers -contains $pIp)) {
+                        $matchedProfile = $p.Name
+                        break
+                    }
+                }
+            }
+            $output.Add([PSCustomObject]@{
+                InterfaceAlias  = $a.Name
+                InterfaceIndex  = $a.ifIndex
+                Status          = "$($a.Status)"
+                DnsServers      = ($servers -join ', ')
+                DetectedProfile = $matchedProfile
+            })
+        } catch {
+            Write-Verbose "[Invoke-RomanOSNetwork] Could not query DNS on '$($a.Name)': $($_.Exception.Message)"
+        }
+    }
+    return $output.ToArray()
+}
+
+function Test-RomanOSDnsLatency {
+    [CmdletBinding()]
+    param(
+        [int]$Samples = 2,
+        [int]$TimeoutMs = 600
+    )
 
     $profiles = if (Get-Command 'Get-RomanOSDnsProfiles' -ErrorAction SilentlyContinue) { @(Get-RomanOSDnsProfiles | ForEach-Object { $_ }) } else { @() }
     $bench = [System.Collections.Generic.List[PSCustomObject]]::new()
     foreach ($p in $profiles) {
         $ip = if ($p.PrimaryIPv4) { $p.PrimaryIPv4 } elseif ($p.IPv4 -and $p.IPv4.Count -gt 0) { $p.IPv4[0] } else { continue }
-        $avgMs = -1
-        $lossPct = 100
-        try {
-            $pings = @(Test-Connection -ComputerName $ip -Count 2 -ErrorAction Stop)
-            if ($pings.Count -gt 0) {
-                $avgMs = [math]::Round((($pings | Measure-Object -Property ResponseTime -Average).Average), 1)
-                $lossPct = [math]::Round(((2 - $pings.Count) / 2.0) * 100, 0)
+        $latencies = [System.Collections.Generic.List[double]]::new()
+        for ($s = 0; $s -lt $Samples; $s++) {
+            $tcp = New-Object System.Net.Sockets.TcpClient
+            $sw = [System.Diagnostics.Stopwatch]::StartNew()
+            try {
+                $ar = $tcp.BeginConnect($ip, 53, $null, $null)
+                if ($ar.AsyncWaitHandle.WaitOne($TimeoutMs, $false) -and $tcp.Connected) {
+                    $sw.Stop()
+                    $latencies.Add($sw.Elapsed.TotalMilliseconds)
+                }
+            } catch {
+                Write-Verbose "[TestDNS] Socket probe failed for ${ip}: $($_.Exception.Message)"
+            } finally {
+                $tcp.Close()
             }
-        } catch {
-            $avgMs = -1
-            $lossPct = 100
         }
+        $avgMs = if ($latencies.Count -gt 0) { [math]::Round((($latencies | Measure-Object -Average).Average), 1) } else { -1 }
+        $lossPct = [math]::Round(((($Samples - $latencies.Count) / [double]$Samples) * 100.0), 0)
         $bench.Add([PSCustomObject]@{
             Id          = $p.Id
             Name        = $p.Name

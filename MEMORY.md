@@ -1,3 +1,20 @@
+## [2026-12-06T19:45:00-03:00] Diagnóstico Forense (Event Log `19:24:44–19:24:47`) y Reparación Integral de Arranque Win32 + Contratos en Vivo de `ControlCenter.ps1`
+
+- **Causa Raíz del Fallo de Arranque de Control Center (`19:24:44` → `19:24:47`):**
+  - El análisis forense de `Windows PowerShell` y `Microsoft-Windows-Store/Operational` demostró que en `PLAN-0168` Fase 5 sustituimos el patrón directo de `204d8ae:Lanzar-romanOS-ControlCenter.cmd` (`start "" "...powershell.exe" -WindowStyle Hidden -STA ...`) por `Start-Process '%~f0' -Verb RunAs` sobre un `.cmd`. En Windows 11 26H2 (`Build 26300.9974`), elevar un `.cmd` delega en el contenedor AppX `Microsoft.WindowsTerminal`, que falló en `ClipSVC` con `hr = 0xD0000272` (`19:24:46.748`), destruyó el contenedor AppX (`19:24:46.749`) y mató `ControlCenter.ps1` a los `480 ms` (`19:24:47.013` → `19:24:47.493`) antes de abrir la ventana.
+- **9 Defectos Reales Reparados Comparando `204d8ae` contra `HEAD`:**
+  1. **`Start-romanOS-ControlCenter.cmd` y `Start-romanOS-Studio.cmd`:** restaurado el patrón directo `start "" "...powershell.exe" -WindowStyle Hidden -STA -NoProfile -ExecutionPolicy Bypass -File "%TARGET_PS1%" %*` (cero `RunAs` sobre `.cmd`; `ControlCenter.ps1` y `Studio.ps1` elevan `powershell.exe -WindowStyle Hidden` nativamente sin tocar `WindowsTerminal` AppX). Alineado también `romanOS.ps1` con `-WindowStyle Hidden`.
+  2. **`RomanOS.Hardware.ps1` (`Get-RomanOSNetworkOffloadCaps`):** corregido `return ,$results.ToArray()` → `return $results.ToArray()`, eliminando `System.Object[] (UDP RSC: )` en la tarjeta Hardware del Dashboard.
+  3. **`Invoke-RomanOSNetwork.ps1` + `ControlCenter.ps1`:** restaurada `Get-RomanOSCurrentDns` (esquema idéntico a `204d8ae`), habilitado el fallback nativo de DNS (`L1469`), y actualizado `Test-RomanOSDnsLatency` a sockets TCP puerto 53 asíncronos (`TimeoutMs=600`, `< 1s`, sin congelar la GUI ante bloqueo ICMP).
+  4. **Asistentes Interactivos Guiados restaurados (cero ventanas fugaces):** `Out-GridView -PassThru` + confirmación `[Y/N]` + `Read-Host` en `Invoke-RomanOSOptimize.ps1` (`btnRunDebloatInteractive`), confirmación `[Y/N]` + `Read-Host` en `Invoke-RomanOSDrivers.ps1` (`btnCleanDriverStore`), y asistente interactivo en `Invoke-RomanOSWorkspace.ps1` (`btnMigrateUser`).
+  5. **`btnOpenHelpersFolder` y `btnOpenHtmlDashboards`:** `btnOpenHelpersFolder` abre `Set-RomanOSFeature.ps1` interactivo cuando no existe `Desktop-Helpers`; `Invoke-RomanOSSecurity.ps1` añade `-DesktopOutput` generando `INFORME_SEGURIDAD.html`.
+  6. **`ControlCenter.ps1` (`Apply-RomanOSControlCenterLocale` y `[void]$window.ShowDialog()`):** eliminado `[void]` suelto en `L2993` y mapeados los `x:Name` reales del XAML (`btnGameAggressive`, `btnDevMode`, `btnRunMaintenanceExpress`, `btnSecurityAudit`, `btnOptimizeNetworkNagle`, `btnRestoreInitialState`, `btnCancelProcess`).
+  7. **`New-RomanOSImage.ps1` (`SetupComplete.cmd`):** corregidos los switches de `Invoke-RomanOSOptimize.ps1` a `-ContextMenus -ContextMenuAction Apply -EnableClassicMenu -Unattended` y `-Startup -StartupAction Optimize -Unattended`.
+- **Guardia Permanente End-to-End en `Test-GuiContracts.ps1` (`13/13 PASS`):** añadida sonda de arranque completo en frío (`powershell.exe -STA`) de `ControlCenter.ps1` hasta `ShowDialog()` verificando controles vivos (`lblNetOffloadInfo`, `lblCurrentDns`, `btnHelperWU`) + bloqueo contra `Start-Process '%~f0' -Verb RunAs` en `.cmd`.
+- **Certificación:** `Invoke-RomanOSHarness.ps1` **`14/14 PASS (100%, ExitCode = 0)`** en Windows PowerShell 5.1.
+
+---
+
 ## [2026-12-06T18:54:00-03:00] Auditoría Holística AST de Bindings CLI, Reparación Integral GUI/Builder/Modules y Validador Permanente (`Test-GuiContracts.ps1`)
 
 - **Causa Raíz Reportada en Vivo:** Tras el push de `PLAN-0168`, el botón **Benchmark DNS en Tiempo Real** falló con `NamedParameterNotFound` (`-TestDNS` en `Invoke-RomanOSNetwork.ps1`). La auditoría holística (Regla 13) reveló 4 clases sistémicas omitidas durante la Fase 6:

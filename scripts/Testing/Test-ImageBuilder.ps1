@@ -110,10 +110,10 @@ Assert-BuildContract "New-RomanOSImage.ps1 enforces SetupComplete.cmd mutex (.se
 Assert-BuildContract "New-RomanOSImage.ps1 has 0 deleted v3 script paths & valid v4.0 SetupComplete.cmd invocations" {
     $legacyPattern = 'Win11-Debloat-v3-Adaptive|PostInstall-Diagnostics|Add-OptimizedContextMenus|Optimize-WebBrowsers|Audit-SystemOptimization|Invoke-WindowsMaintenance|Win11-Network-Diagnostics|Invoke-WindowsSecurityHardening|GUI\\romanOS-ControlCenter|Lanzar-romanOS-ControlCenter|Desplegar-Setup-Host|Optimize-InterruptAffinity|Optimize-StartupEcosystem|Get-EssentialRuntimes|Get-WindowsUpdates|UI-Engine|Policy-Engine'
     $hasLegacy = ($imgContent -match $legacyPattern)
-    $hasV4Ctx  = ($imgContent -match 'Modules\\Invoke-RomanOSOptimize\.ps1"\s+-Action\s+ContextMenu\s+-ClassicMenu\s+-Unattended')
+    $hasV4Ctx  = ($imgContent -match 'Modules\\Invoke-RomanOSOptimize\.ps1"\s+-ContextMenus\s+-ContextMenuAction\s+Apply\s+-EnableClassicMenu\s+-Unattended')
     $hasV4Aud  = ($imgContent -match 'Modules\\Invoke-RomanOSAudit\.ps1"\s+-Scope\s+PostInstall\s+-DesktopOutput')
     $hasV4Irq  = ($imgContent -match 'Modules\\Invoke-RomanOSGameMode\.ps1"\s+-Mode\s+IrqOptimize\s+-Unattended')
-    $hasV4Sta  = ($imgContent -match 'Modules\\Invoke-RomanOSOptimize\.ps1"\s+-Action\s+StartupOptimize\s+-Unattended')
+    $hasV4Sta  = ($imgContent -match 'Modules\\Invoke-RomanOSOptimize\.ps1"\s+-Startup\s+-StartupAction\s+Optimize\s+-Unattended')
     return (-not $hasLegacy -and $hasV4Ctx -and $hasV4Aud -and $hasV4Irq -and $hasV4Sta)
 }
 

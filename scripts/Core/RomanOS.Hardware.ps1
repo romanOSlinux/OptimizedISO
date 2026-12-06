@@ -1713,7 +1713,7 @@ function Get-RomanOSNetworkOffloadCaps {
         Write-Warning "[Hardware-Engine] Error obteniendo adaptadores de red: $($_.Exception.Message)"
     }
 
-    return ,$results.ToArray()
+    return $results.ToArray()
 }
 
 function Get-RomanOSMemoryTier {

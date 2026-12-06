@@ -180,6 +180,21 @@ if ($MyInvocation.InvocationName -ne '.') {
 
         'MigrateUser' {
             $profiles = @(Get-CimInstance Win32_UserProfile -ErrorAction SilentlyContinue | Where-Object { -not $_.Special } | Select-Object LocalPath, SID, Loaded)
+            if (-not $ListOnly -and -not ($OldUser -and $NewUser) -and -not $Unattended -and -not $Quiet -and -not $isSimulated -and -not [Console]::IsInputRedirected) {
+                Write-Host "=== romanOS INTERACTIVE USER PROFILE MIGRATION WIZARD ===" -ForegroundColor Cyan
+                foreach ($p in $profiles) { Write-Host "  - $($p.LocalPath) | Loaded=$($p.Loaded)" -ForegroundColor White }
+                Write-Host ""
+                $OldUser = (Read-Host '  Enter SOURCE username folder (under C:\Users, or Enter to cancel)').Trim()
+                if (-not $OldUser) { return }
+                $NewUser = (Read-Host '  Enter DESTINATION username folder (under C:\Users)').Trim()
+                if (-not $NewUser) { return }
+                $ans = Read-Host "  Sync Desktop/Documents/Downloads/Pictures/Music/Videos from '$OldUser' -> '$NewUser'? [Y/N]"
+                if ($ans -notmatch '^[YySs]') {
+                    Write-Host '  [i] Migration cancelled by user.' -ForegroundColor Yellow
+                    $null = Read-Host '  Press Enter to close'
+                    return
+                }
+            }
             if ($ListOnly -or -not ($OldUser -and $NewUser)) {
                 if (-not $Quiet) {
                     Write-Host "=== romanOS USER PROFILES ($($profiles.Count) detected) ===" -ForegroundColor Cyan
@@ -199,6 +214,10 @@ if ($MyInvocation.InvocationName -ne '.') {
                     & robocopy.exe $s $d /E /COPY:DAT /R:1 /W:1 /NP /NFL /NDL 2>&1 | Out-Null
                     $copied++
                 }
+            }
+            if (-not $Quiet) { Write-Host "  [OK] User profile folders synchronized ($copied folders): $OldUser -> $NewUser" -ForegroundColor Green }
+            if (-not $Unattended -and -not $Quiet -and -not $isSimulated -and -not [Console]::IsInputRedirected) {
+                $null = Read-Host '  Press Enter to close'
             }
             if ($PassThru) { return [PSCustomObject]@{ OldUser = $OldUser; NewUser = $NewUser; FoldersSynced = $copied } }
             return

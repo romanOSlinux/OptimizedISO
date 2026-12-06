@@ -56,13 +56,13 @@ if (-not $isAdmin -and -not $SkipElevation -and -not $isSimulated -and -not $NoG
     $ps51 = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
     try {
         if ($PSCommandPath -and (Test-Path -LiteralPath $PSCommandPath)) {
-            $argList = "-STA -NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Mode $Mode -Language $Language"
+            $argList = "-WindowStyle Hidden -STA -NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Mode $Mode -Language $Language"
             if ($Offline) { $argList += ' -Offline' }
-            Start-Process -FilePath $ps51 -ArgumentList $argList -Verb RunAs -ErrorAction Stop
+            Start-Process -FilePath $ps51 -ArgumentList $argList -WindowStyle Hidden -Verb RunAs -ErrorAction Stop
             exit 0
         } else {
             $webCmd = "[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 -bor [Net.SecurityProtocolType]::Tls13; `$r = irm '$RepoUrl/romanOS.ps1'; iex (`$r.TrimStart([char]0xFEFF))"
-            Start-Process -FilePath $ps51 -ArgumentList "-STA -NoProfile -ExecutionPolicy Bypass -Command `"$webCmd`"" -Verb RunAs -ErrorAction Stop
+            Start-Process -FilePath $ps51 -ArgumentList "-WindowStyle Hidden -STA -NoProfile -ExecutionPolicy Bypass -Command `"$webCmd`"" -WindowStyle Hidden -Verb RunAs -ErrorAction Stop
             exit 0
         }
     } catch {
@@ -189,9 +189,10 @@ if ($Mode -eq 'Audit') {
     return
 }
 
-# Launch WPF GUI in mandatory STA mode (Rule 4)
+# Launch WPF GUI in mandatory STA mode (Rule 4) without console window
 $ps51 = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-$launchArgs = @('-STA', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$appScript`"")
+$launchArgs = @('-WindowStyle', 'Hidden', '-STA', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $appScript)
+if ($SkipElevation)      { $launchArgs += '-SkipElevation' }
 if ($Language -ne 'auto') { $launchArgs += @('-Language', $Language) }
 & $ps51 @launchArgs
 if ($PassThru) { return $diag }

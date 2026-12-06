@@ -5189,7 +5189,7 @@ REM Aplica menus en cascada nativos y restaura menu clasico en Win11
 REM ===========================================================
 echo [%DATE% %TIME%] Registrando funciones de menu contextual optimizado... >> "%LOG%"
 if exist "%SCRIPTS_DIR%\Modules\Invoke-RomanOSOptimize.ps1" (
-    "%PS%" -STA -NoProfile -ExecutionPolicy Bypass -File "%SCRIPTS_DIR%\Modules\Invoke-RomanOSOptimize.ps1" -Action ContextMenu -ClassicMenu -Unattended >> "%LOG%" 2>&1
+    "%PS%" -STA -NoProfile -ExecutionPolicy Bypass -File "%SCRIPTS_DIR%\Modules\Invoke-RomanOSOptimize.ps1" -ContextMenus -ContextMenuAction Apply -EnableClassicMenu -Unattended >> "%LOG%" 2>&1
 ) else (
     echo [%DATE% %TIME%] [WARN] Modules\Invoke-RomanOSOptimize.ps1 no encontrado en %SCRIPTS_DIR% >> "%LOG%"
 )
@@ -5307,7 +5307,7 @@ if exist "%SCRIPTS_DIR%\Modules\Invoke-RomanOSGameMode.ps1" (
 )
 if exist "%SCRIPTS_DIR%\Modules\Invoke-RomanOSOptimize.ps1" (
     echo [%DATE% %TIME%] Optimizando ecosistema de inicio y servicios a demanda... >> "%LOG%"
-    "%PS%" -NoProfile -ExecutionPolicy Bypass -File "%SCRIPTS_DIR%\Modules\Invoke-RomanOSOptimize.ps1" -Action StartupOptimize -Unattended >> "%LOG%" 2>&1
+    "%PS%" -NoProfile -ExecutionPolicy Bypass -File "%SCRIPTS_DIR%\Modules\Invoke-RomanOSOptimize.ps1" -Startup -StartupAction Optimize -Unattended >> "%LOG%" 2>&1
 )
 
 REM ===========================================================

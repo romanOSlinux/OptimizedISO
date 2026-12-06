@@ -21,6 +21,7 @@ param(
     [switch]$ApplySafeHardening,
     [switch]$ApplyStrictHardening,
     [string]$OutputDir = '',
+    [switch]$DesktopOutput,
     [switch]$Quiet,
     [switch]$PassThru,
     [switch]$Unattended,
@@ -234,6 +235,26 @@ if ($MyInvocation.InvocationName -ne '.') {
         Write-Host "=== romanOS SECURITY & ANTI-CHEAT REPORT ===" -ForegroundColor Cyan
         Write-Host "  Security Score : $($audit.Score)/100 ($($audit.PassedChecks)/$($audit.TotalChecks) checks)" -ForegroundColor $(if ($audit.Score -ge 80) { 'Green' } else { 'Yellow' })
         Write-Host "  Anti-Cheat OK  : $($ac.CompatibleCount)/$($ac.TotalEngines) Ring-0 engines" -ForegroundColor Cyan
+        foreach ($chk in $audit.Checks) {
+            $stTag = if ($chk.Passed) { '[OK]  ' } else { '[WARN]' }
+            Write-Host "    $stTag $($chk.Id) ($($chk.Category)): $($chk.Detail)" -ForegroundColor $(if ($chk.Passed) { 'Green' } else { 'Yellow' })
+        }
+    }
+    if ($DesktopOutput -or $OutputDir) {
+        try {
+            $targetDir = if ($OutputDir) { $OutputDir } else {
+                $pd = [Environment]::GetFolderPath('CommonDesktopDirectory')
+                if (-not $pd -or -not (Test-Path -LiteralPath $pd)) { Join-Path $env:PUBLIC 'Desktop' } else { $pd }
+            }
+            if (-not (Test-Path -LiteralPath $targetDir)) { New-Item -ItemType Directory -Path $targetDir -Force | Out-Null }
+            $secHtml = Join-Path $targetDir 'INFORME_SEGURIDAD.html'
+            $rowsHtml = ($audit.Checks | ForEach-Object { "<tr><td>$($_.Id)</td><td>$($_.Category)</td><td>$(if($_.Passed){'PASS'}else{'WARN'})</td><td>$($_.Detail)</td></tr>" }) -join ''
+            $htmlDoc = "<html><head><meta charset='utf-8'><title>romanOS Security Report</title><style>body{font-family:Segoe UI,sans-serif;background:#0d1117;color:#f0f6fc;padding:24px;}h1{color:#00e5ff;}table{border-collapse:collapse;width:100%;max-width:820px;}td,th{border:1px solid #30363d;padding:8px 12px;text-align:left;}</style></head><body><h1>romanOS v4.0 Security &amp; Anti-Cheat Report</h1><p>Score: <strong>$($audit.Score)/100</strong> | Ring-0 Anti-Cheat Compatible: <strong>$($ac.CompatibleCount)/$($ac.TotalEngines)</strong></p><table><tr><th>Check</th><th>Category</th><th>Status</th><th>Detail</th></tr>$rowsHtml</table></body></html>"
+            [System.IO.File]::WriteAllText($secHtml, $htmlDoc, (New-Object System.Text.UTF8Encoding($false)))
+            if (-not $Quiet) { Write-Host "  [OK] HTML security report saved to: $secHtml" -ForegroundColor Green }
+        } catch {
+            Write-Warning "[Invoke-RomanOSSecurity] Could not write HTML security report: $($_.Exception.Message)"
+        }
     }
     if ($PassThru) { return $combined }
 }

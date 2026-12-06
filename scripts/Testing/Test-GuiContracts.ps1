@@ -91,7 +91,7 @@ Assert-GuiContract "locales/en-US.json & locales/es-ES.json 100% key parity & li
     return ($parity.IsValid -and $enCC -ne $esCC -and $enSt -ne $esSt)
 }
 
-Assert-GuiContract "Start-romanOS-ControlCenter.cmd & Start-romanOS-Studio.cmd (No-BOM, -STA, resolves App/*)" {
+Assert-GuiContract "Start-romanOS-ControlCenter.cmd & Start-romanOS-Studio.cmd (No-BOM, strict CRLF, -STA -WindowStyle Hidden, zero .cmd RunAs)" {
     $env:ROMANOS_DEV_TEST = '1'
     try {
         foreach ($c in @('Start-romanOS-ControlCenter.cmd', 'Start-romanOS-Studio.cmd')) {
@@ -99,7 +99,10 @@ Assert-GuiContract "Start-romanOS-ControlCenter.cmd & Start-romanOS-Studio.cmd (
             $b  = [System.IO.File]::ReadAllBytes($fp)
             if ($b.Length -ge 3 -and $b[0] -eq 0xEF -and $b[1] -eq 0xBB -and $b[2] -eq 0xBF) { return $false }
             $txt = [System.IO.File]::ReadAllText($fp)
-            if ($txt -notmatch '-STA') { return $false }
+            $bareLf = ([regex]::Matches($txt, "(?<!`r)`n")).Count
+            if ($bareLf -gt 0) { return $false }
+            if ($txt -notmatch '-STA' -or $txt -notmatch '-WindowStyle\s+Hidden') { return $false }
+            if ($txt -match "Start-Process\s+'%~f0'\s+-Verb\s+RunAs") { return $false }
             $out = (& cmd.exe /c "`"$fp`"" 2>&1) -join ' '
             if ($LASTEXITCODE -ne 0 -or $out -notmatch '\\scripts\\App\\') { return $false }
         }
@@ -339,16 +342,45 @@ Assert-GuiContract "Studio.ps1 : 100% of subprocess handlers bind valid AST para
     return ($checkedInvocations -ge 8)
 }
 
-Assert-GuiContract "Live Smoke: Invoke-RomanOSNetwork.ps1 -Action TestDNS (-Unattended streams console output) & Test-RomanOSDnsLatency" {
+Assert-GuiContract "Live Smoke: Invoke-RomanOSNetwork.ps1 (TestDNS, Get-RomanOSCurrentDns) & Get-RomanOSNetworkOffloadCaps flat objects" {
+    . (Join-Path $repoRoot 'scripts\Core\RomanOS.Hardware.ps1')
+    $nics = @(Get-RomanOSNetworkOffloadCaps)
+    if ($nics.Count -gt 0 -and ($nics[0] -is [System.Array])) { return $false }
+
     $netMod = Join-Path $repoRoot 'scripts\Modules\Invoke-RomanOSNetwork.ps1'
     $cliOut = (& "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File $netMod -Action TestDNS -Unattended 2>&1) -join "`n"
     if ($LASTEXITCODE -ne 0 -or $cliOut -notmatch 'DNS LATENCY BENCHMARK' -or $cliOut -notmatch 'ms') { return $false }
     $rows = @(& $netMod -Action TestDNS -Unattended -Quiet -PassThru)
     if ($rows.Count -lt 1) { return $false }
     . $netMod -Action Audit -Unattended -Quiet | Out-Null
-    $fnOk = ($null -ne (Get-Command 'Test-RomanOSDnsLatency' -ErrorAction SilentlyContinue)) -and
+    $fnOk = ($null -ne (Get-Command 'Get-RomanOSCurrentDns' -ErrorAction SilentlyContinue)) -and
+            ($null -ne (Get-Command 'Test-RomanOSDnsLatency' -ErrorAction SilentlyContinue)) -and
             ($null -ne (Get-Command 'Set-RomanOSDnsServer' -ErrorAction SilentlyContinue))
-    return $fnOk
+    $currDns = @(Get-RomanOSCurrentDns)
+    return ($fnOk -and ($currDns.Count -eq 0 -or $null -ne $currDns[0].InterfaceAlias))
+}
+
+Assert-GuiContract "ControlCenter.ps1 : Full cold PS 5.1 -STA runtime boot to ShowDialog() populates live UI controls cleanly" {
+    $raw = [System.IO.File]::ReadAllText($ccPath, [System.Text.Encoding]::UTF8)
+    $probeSnippet = @'
+$netLbl = $window.FindName('lblNetOffloadInfo').Text
+$dnsLbl = $window.FindName('lblCurrentDns').Text
+$wuLbl  = $window.FindName('btnHelperWU').Content
+Write-Output "BOOT_PROBE|NET=$netLbl|DNS=$dnsLbl|WU=$wuLbl"
+$window.Close()
+'@
+    $bootScript = $raw -replace '\[void\]\$window\.ShowDialog\(\)', $probeSnippet
+    $tmpBoot = Join-Path (Split-Path -Parent $ccPath) '_contract_boot_probe.ps1'
+    try {
+        [System.IO.File]::WriteAllText($tmpBoot, $bootScript, (New-Object System.Text.UTF8Encoding($true)))
+        $out = (& "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -STA -NoProfile -ExecutionPolicy Bypass -File $tmpBoot -SkipElevation 2>&1) -join "`n"
+        if ($LASTEXITCODE -ne 0) { return $false }
+        if ($out -notmatch 'BOOT_PROBE\|NET=([^|]+)\|DNS=([^|]+)\|WU=([^\r\n]+)') { return $false }
+        $netVal = $Matches[1]; $dnsVal = $Matches[2]; $wuVal = $Matches[3]
+        return ($netVal -notmatch 'System\.Object\[\]' -and $dnsVal -notmatch 'Cargando|Consultando' -and $wuVal -match 'Activo|Pausado')
+    } finally {
+        Remove-Item -LiteralPath $tmpBoot -Force -ErrorAction SilentlyContinue
+    }
 }
 
 Write-Host "`nResult: $($script:Passed) PASS | $($script:Failed) FAIL" -ForegroundColor $(if ($script:Failed -eq 0) { 'Green' } else { 'Red' })
