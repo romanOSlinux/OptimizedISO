@@ -3,6 +3,8 @@ setlocal EnableExtensions
 REM ======================================================================
 REM  romanOS v4.0 - Official Win32 Direct GUI Launcher (-STA + Hidden)
 REM  Encoding: Strict UTF-8 No-BOM / ASCII with CRLF (Rule 4)
+REM  Synchronous UAC handoff prevents Win11 WindowsTerminal AppX rundown
+REM  from killing powershell.exe before aisvc spawns elevated GUI.
 REM ======================================================================
 
 set "ROOT=%~dp0"
@@ -21,10 +23,19 @@ pause
 exit /b 1
 
 :TargetReady
-if not "%ROMANOS_DEV_TEST%"=="1" goto :LaunchGui
+if not "%ROMANOS_DEV_TEST%"=="1" goto :CheckArgs
 echo [DEV-TEST] Target validated: "%TARGET_PS1%" -STA -WindowStyle Hidden
 exit /b 0
 
-:LaunchGui
+:CheckArgs
+if /I "%~1"=="-SkipElevation" goto :LaunchDirect
+if /I "%~1"=="-WhatIf" goto :LaunchDirect
+net session >nul 2>&1
+if %errorlevel% equ 0 goto :LaunchDirect
+
+"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -Command "Start-Process -FilePath \"$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe\" -ArgumentList \"-WindowStyle Hidden -STA -NoProfile -ExecutionPolicy Bypass -File `\"%TARGET_PS1%`\"\" -WindowStyle Hidden -Verb RunAs"
+exit /b 0
+
+:LaunchDirect
 start "" "%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -WindowStyle Hidden -STA -NoProfile -ExecutionPolicy Bypass -File "%TARGET_PS1%" %*
 exit /b 0

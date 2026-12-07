@@ -1,3 +1,16 @@
+## [2026-12-06T20:30:00-03:00] Aislamiento al Milisegundo de la Condición de Carrera AppX `WindowsTerminal` (`Studio` `20:23:47` OK vs `ControlCenter` `20:23:59` `Seq=37` FAIL) y Solución Definitiva de Handoff UAC Síncrono
+
+- **Diagnóstico Comparativo Real (`Studio.ps1` vs `ControlCenter.ps1` en Event Viewer `20:23:23`–`20:23:59`):**
+  1. Al hacer doble clic desde el Explorador de Windows 11 26H2 (`Build 26300.9974`), el sistema crea un contenedor AppX temporal para `Microsoft.WindowsTerminal` (`ID=210`), el cual presenta error de licencia local (`hr = 0xD0000272` en `ClipSVC`).
+  2. Cuando el `.cmd` ejecutaba `start "" powershell.exe ...` y salía de inmediato (`exit /b 0`), `AppModel-Runtime` disparaba `ServicePackageRundownNotificationImpl` (`ID=217 Destroyed Desktop AppX container`) ~800 ms después, matando todo proceso hijo que aún no hubiera escapado mediante `aisvc` (`-Verb RunAs`).
+  3. **`Studio.ps1` (`1,432` líneas, sin `Set-ExecutionPolicy`)** alcanzaba `Process::Start($psi)` en `< 150 ms` (`Seq=24`), escapaba vía `aisvc` antes del rundown y abría la ventana (`20:23:50`).
+  4. **`ControlCenter.ps1` (`3,050` líneas + `Set-ExecutionPolicy` en línea 32)** auto-importaba el módulo `Microsoft.PowerShell.Security` (`Seq=13 → Seq=37`, `~500 ms`), por lo que el rundown del contenedor AppX mataba `ControlCenter.ps1` exactamente en `Seq=37` (`20:23:24.145` y `20:23:59.949`) antes de llegar a `Process::Start($psi)` (sin siquiera mostrar el diálogo UAC).
+- **Doble Cerrojo Implementado:**
+  1. **`Start-romanOS-ControlCenter.cmd` y `Start-romanOS-Studio.cmd`:** restaurado el handoff UAC **síncrono** de `204d8ae:Lanzar-romanOS-Studio.cmd`: cuando no hay elevación (`net session` != 0), `cmd.exe` NO sale prematuramente, sino que espera síncronamente a `powershell.exe -NoProfile -WindowStyle Hidden -Command "Start-Process -FilePath ...powershell.exe -ArgumentList '-WindowStyle Hidden -STA -NoProfile -ExecutionPolicy Bypass -File \"%TARGET_PS1%\"' -WindowStyle Hidden -Verb RunAs"`, impidiendo el rundown del contenedor AppX y creando el proceso elevado directamente fuera del contenedor vía `aisvc`.
+  2. **`scripts/App/ControlCenter.ps1` (líneas 28–58):** eliminado el `Set-ExecutionPolicy` redundante pre-UAC (`-ExecutionPolicy Bypass` ya va por CLI) y alineado el bloque de auto-elevación al fast-path exacto de `Studio.ps1` (`Seq=26` verificado en Event Viewer).
+
+---
+
 ## [2026-12-06T19:45:00-03:00] Diagnóstico Forense (Event Log `19:24:44–19:24:47`) y Reparación Integral de Arranque Win32 + Contratos en Vivo de `ControlCenter.ps1`
 
 - **Causa Raíz del Fallo de Arranque de Control Center (`19:24:44` → `19:24:47`):**
